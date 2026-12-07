@@ -1,6 +1,7 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:just_audio_background/just_audio_background.dart';
 
 import 'screens/browser_screen.dart';
 import 'screens/downloads_screen.dart';
@@ -15,6 +16,12 @@ Future<void> main() async {
     statusBarColor: Colors.transparent,
     systemNavigationBarColor: RuajColors.navBarAndroid,
   ));
+  // Muzika në sfond (njoftim + ekrani i kyçur), që të mos ndalet kur fiket ekrani.
+  await JustAudioBackground.init(
+    androidNotificationChannelId: 'com.besnikbegunca.ruaj.audio',
+    androidNotificationChannelName: 'Muzika',
+    androidNotificationOngoing: true,
+  );
   await DownloadManager.instance.init();
   runApp(const RuajApp());
 }

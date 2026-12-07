@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:video_player/video_player.dart';
 
 import '../models/download_item.dart';
+import '../services/audio_controller.dart';
 import '../services/download_manager.dart';
 import '../theme.dart';
 import '../widgets/media_tiles.dart';
@@ -46,75 +47,51 @@ class AudioPlayerScreen extends StatefulWidget {
 class _AudioPlayerScreenState extends State<AudioPlayerScreen> {
   static const _favKey = 'ruaj.favorites';
 
-  final _player = AudioPlayer();
-  late int _index = widget.startIndex;
-  bool _shuffle = false;
-  bool _repeatOne = false;
+  final AudioController _c = AudioController.instance;
+  AudioPlayer get _player => _c.player;
   Set<String> _favorites = {};
-  StreamSubscription<PlayerState>? _stateSub;
+  final List<StreamSubscription<dynamic>> _subs = [];
 
-  DownloadItem get _item => widget.queue[_index];
-  DownloadItem? get _nextItem =>
-      widget.queue.length > 1 ? widget.queue[(_index + 1) % widget.queue.length] : null;
+  DownloadItem get _item => _c.current ?? widget.queue[widget.startIndex];
+  DownloadItem? get _nextItem {
+    final q = _c.queue;
+    final i = _player.currentIndex;
+    if (q.length <= 1 || i == null) return null;
+    return q[(i + 1) % q.length];
+  }
+
+  bool get _shuffle => _player.shuffleModeEnabled;
+  bool get _repeatOne => _player.loopMode == LoopMode.one;
 
   @override
   void initState() {
     super.initState();
-    _stateSub = _player.playerStateStream.listen((s) {
-      if (s.processingState == ProcessingState.completed) _next(auto: true);
-    });
+    // Rifresko ekranin kur ndryshon kënga, përzierja ose përsëritja.
+    _subs
+      ..add(_player.currentIndexStream.listen((_) => _refresh()))
+      ..add(_player.shuffleModeEnabledStream.listen((_) => _refresh()))
+      ..add(_player.loopModeStream.listen((_) => _refresh()));
     SharedPreferences.getInstance().then((p) {
       if (mounted) setState(() => _favorites = (p.getStringList(_favKey) ?? const []).toSet());
     });
-    _load();
+    final target = widget.queue[widget.startIndex];
+    if (!_c.isPlayingQueue(widget.queue, target)) {
+      _c.playQueue(widget.queue, widget.startIndex).catchError((Object _) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Skedari nuk mund të luhet.')));
+        }
+      });
+    } else if (!_player.playing) {
+      _player.play();
+    }
   }
 
-  Future<void> _load() async {
-    try {
-      await _player.setFilePath(DownloadManager.instance.fileOf(_item).path);
-      await _player.play();
-    } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Skedari nuk mund të luhet.')));
-      }
-    }
+  void _refresh() {
     if (mounted) setState(() {});
   }
 
-  void _next({bool auto = false}) {
-    if (auto && _repeatOne) {
-      _player.seek(Duration.zero);
-      _player.play();
-      return;
-    }
-    if (widget.queue.length <= 1) {
-      _player.seek(Duration.zero);
-      if (auto) {
-        _player.pause();
-      } else {
-        _player.play();
-      }
-      return;
-    }
-    setState(() {
-      if (_shuffle) {
-        final r = DateTime.now().microsecond % (widget.queue.length - 1);
-        _index = (_index + 1 + r) % widget.queue.length;
-      } else {
-        _index = (_index + 1) % widget.queue.length;
-      }
-    });
-    _load();
-  }
-
-  void _prev() {
-    if (_player.position > const Duration(seconds: 3) || widget.queue.length <= 1) {
-      _player.seek(Duration.zero);
-      return;
-    }
-    setState(() => _index = (_index - 1 + widget.queue.length) % widget.queue.length);
-    _load();
-  }
+  void _next() => _c.next();
+  void _prev() => _c.previous();
 
   Future<void> _toggleFavorite() async {
     setState(() {
@@ -150,15 +127,17 @@ class _AudioPlayerScreenState extends State<AudioPlayerScreen> {
     if (del != true || !mounted) return;
     final item = _item;
     if (!await confirmDelete(context, item)) return;
-    await _player.stop();
+    await _c.stop();
     await DownloadManager.instance.delete(item);
     if (mounted) Navigator.pop(context);
   }
 
   @override
   void dispose() {
-    _stateSub?.cancel();
-    _player.dispose();
+    // Luajtësi NUK ndalet: muzika vazhdon në sfond.
+    for (final s in _subs) {
+      s.cancel();
+    }
     super.dispose();
   }
 
@@ -274,7 +253,7 @@ class _AudioPlayerScreenState extends State<AudioPlayerScreen> {
           tooltip: 'Përziej',
           icon: Icon(ios ? CupertinoIcons.shuffle : Icons.shuffle, size: 22,
               color: _shuffle ? RuajColors.accent : RuajColors.muted),
-          onPressed: () => setState(() => _shuffle = !_shuffle),
+          onPressed: _c.toggleShuffle,
         ),
         _iconBtn(
           size: 52,
@@ -327,7 +306,7 @@ class _AudioPlayerScreenState extends State<AudioPlayerScreen> {
             size: 22,
             color: RuajColors.accent.withValues(alpha: _repeatOne ? 1 : 0.55),
           ),
-          onPressed: () => setState(() => _repeatOne = !_repeatOne),
+          onPressed: _c.toggleRepeatOne,
         ),
       ],
     );
@@ -627,6 +606,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
   @override
   void initState() {
     super.initState();
+    AudioController.instance.player.pause();
     _ctrl = VideoPlayerController.file(DownloadManager.instance.fileOf(widget.item));
     _ctrl.initialize().then((_) {
       if (!mounted) return;
