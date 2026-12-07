@@ -58,7 +58,7 @@ class ActiveDownloadTile extends StatelessWidget {
     final ios = isCupertino(context);
     final pct = (item.progress * 100).round();
     final meta = item.status == DownloadStatus.queued
-        ? 'Në pritje · ${item.quality} · ${formatBytes(item.totalBytes)}'
+        ? (item.totalBytes == 0 ? 'Duke përgatitur…' : 'Në pritje · ${item.quality} · ${formatBytes(item.totalBytes)}')
         : '$pct% · ${formatBytes(item.receivedBytes)} / ${formatBytes(item.totalBytes)}'
             '${item.speed > 0 ? ' · ${formatBytes(item.speed.round())}/s' : ''}';
     return SizedBox(
@@ -78,7 +78,7 @@ class ActiveDownloadTile extends StatelessWidget {
                   const SizedBox(height: 6),
                   ClipRRect(
                     borderRadius: BorderRadius.circular(2),
-                    child: LinearProgressIndicator(value: item.progress, minHeight: 4),
+                    child: LinearProgressIndicator(value: item.totalBytes == 0 ? null : item.progress, minHeight: 4),
                   ),
                   const SizedBox(height: 6),
                   Text(meta, style: const TextStyle(fontSize: 12, color: RuajColors.muted)),

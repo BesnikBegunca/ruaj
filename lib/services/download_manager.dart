@@ -80,6 +80,39 @@ class DownloadManager extends ChangeNotifier {
     return cleaned.length > 60 ? cleaned.substring(0, 60).trim() : cleaned;
   }
 
+  /// Shkarkim me një klik: shfaqet menjëherë në listë dhe nis sapo merren formatet.
+  Future<void> quickDownload(String videoId, {String? titleHint}) async {
+    if (_items.any((e) => e.videoId == videoId && e.isActive)) return;
+    final placeholder = DownloadItem(
+      id: '$videoId-prep-${DateTime.now().millisecondsSinceEpoch}',
+      videoId: videoId,
+      title: (titleHint == null || titleHint.isEmpty) ? 'Video' : titleHint,
+      author: '',
+      kind: MediaKind.video,
+      quality: '',
+      container: '',
+      fileName: '',
+      totalBytes: 0,
+    );
+    _items.insert(0, placeholder);
+    notifyListeners();
+    try {
+      final d = await YoutubeService.instance.details(videoId);
+      final opt = defaultOption(d, MediaKind.video) ?? defaultOption(d, MediaKind.audio);
+      if (opt == null) throw StateError('Nuk ka formate');
+      if (!_items.contains(placeholder)) return; // u anulua ndërkohë
+      _items.remove(placeholder);
+      start(d, opt);
+    } catch (e) {
+      if (!_items.contains(placeholder)) return;
+      placeholder.status = DownloadStatus.failed;
+      placeholder.error = 'Nuk u lexua videoja. Provo përsëri.';
+      debugPrint('Ruaj: quickDownload failed: $e');
+      notifyListeners();
+      _save();
+    }
+  }
+
   /// Nis shkarkimin e një mundësie të zgjedhur.
   DownloadItem start(VideoDetails details, DownloadOption opt) {
     final id = '${details.id}-${DateTime.now().millisecondsSinceEpoch}';
@@ -208,13 +241,25 @@ class DownloadManager extends ChangeNotifier {
   Future<void> retry(DownloadItem item) async {
     _items.remove(item);
     notifyListeners();
-    final details = await YoutubeService.instance.details(item.videoId);
-    final all = [...details.video, ...details.audio];
-    final opt = all.firstWhere(
-      (o) => o.kind == item.kind && o.label == item.quality && o.container == item.container,
-      orElse: () => item.kind == MediaKind.audio ? details.audio.first : details.video.first,
-    );
-    start(details, opt);
+    if (item.fileName.isEmpty) {
+      await quickDownload(item.videoId, titleHint: item.title);
+      return;
+    }
+    try {
+      final details = await YoutubeService.instance.details(item.videoId);
+      final all = [...details.video, ...details.audio];
+      DownloadOption? opt;
+      for (final o in all) {
+        if (o.kind == item.kind && o.label == item.quality && o.container == item.container) opt = o;
+      }
+      opt ??= defaultOption(details, item.kind) ?? defaultOption(details, MediaKind.video);
+      if (opt != null) start(details, opt);
+    } catch (_) {
+      item.status = DownloadStatus.failed;
+      item.error = 'Nuk u lexua videoja. Provo përsëri.';
+      _items.insert(0, item);
+      notifyListeners();
+    }
   }
 
   /// Fshin skedarin nga telefoni.

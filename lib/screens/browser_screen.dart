@@ -8,7 +8,8 @@ import 'package:webview_flutter/webview_flutter.dart';
 import '../models/download_item.dart';
 import '../services/youtube_service.dart';
 import '../theme.dart';
-import '../widgets/download_sheet.dart';
+import '../main.dart';
+import '../services/download_manager.dart';
 
 const _home = 'https://m.youtube.com';
 
@@ -114,12 +115,20 @@ class _BrowserScreenState extends State<BrowserScreen> {
       );
       return;
     }
-    showDownloadSheet(context, id);
+    DownloadManager.instance.quickDownload(id, titleHint: YoutubeService.instance.cached(id)?.title);
+    AppShell.of(context).goTo(1);
   }
 
-  void _openSheet() {
+  /// Shkarkon menjëherë videon e hapur (pa panel zgjedhjeje).
+  Future<void> _download() async {
     final id = _videoId;
-    if (id != null) showDownloadSheet(context, id);
+    if (id == null) return;
+    var title = YoutubeService.instance.cached(id)?.title;
+    if (title == null) {
+      final t = await _web.getTitle();
+      title = t?.replaceAll(RegExp(r'\s*-\s*YouTube\s*$'), '').trim();
+    }
+    DownloadManager.instance.quickDownload(id, titleHint: title);
   }
 
   @override
@@ -229,29 +238,53 @@ class _BrowserScreenState extends State<BrowserScreen> {
   }
 
   /// Butoni "Shkarko" me gjerësi të plotë dhe madhësinë në MB.
+  /// Një klik = shkarkim i menjëhershëm; kur po shkarkohet, të çon te Shkarkimet.
   Widget _downloadBar(bool ios) {
-    final info = _info != null && _info!.id == _videoId ? _info : null;
-    final opt = info == null ? null : (defaultOption(info, MediaKind.video) ?? defaultOption(info, MediaKind.audio));
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(14),
-        boxShadow: const [BoxShadow(color: Color(0x73000000), blurRadius: 24, offset: Offset(0, 8))],
-      ),
-      child: SizedBox(
-        width: double.infinity,
-        height: 52,
-        child: FilledButton.icon(
-          onPressed: _videoId == null ? null : _openSheet,
-          style: FilledButton.styleFrom(
-            backgroundColor: RuajColors.accent,
-            foregroundColor: RuajColors.onAccent,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-            textStyle: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+    return ListenableBuilder(
+      listenable: DownloadManager.instance,
+      builder: (context, _) {
+        final id = _videoId;
+        final m = DownloadManager.instance;
+        final busy = id != null && m.active.any((e) => e.videoId == id);
+        final saved = id != null && m.done.any((e) => e.videoId == id);
+        final info = _info != null && _info!.id == id ? _info : null;
+        final opt = info == null ? null : (defaultOption(info, MediaKind.video) ?? defaultOption(info, MediaKind.audio));
+
+        String label;
+        IconData icon;
+        if (busy) {
+          label = 'Po shkarkohet… · Shiko';
+          icon = ios ? CupertinoIcons.arrow_down_circle : Icons.downloading;
+        } else if (saved) {
+          label = 'E shkarkuar · Shkarko përsëri';
+          icon = ios ? CupertinoIcons.checkmark_alt : Icons.download_done;
+        } else {
+          label = opt == null ? 'Shkarko' : 'Shkarko · ${formatBytes(opt.bytes)}';
+          icon = ios ? CupertinoIcons.arrow_down_to_line : Icons.download;
+        }
+
+        return DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            boxShadow: const [BoxShadow(color: Color(0x73000000), blurRadius: 24, offset: Offset(0, 8))],
           ),
-          icon: Icon(ios ? CupertinoIcons.arrow_down_to_line : Icons.download, size: 22),
-          label: Text(opt == null ? 'Shkarko' : 'Shkarko · ${formatBytes(opt.bytes)}'),
-        ),
-      ),
+          child: SizedBox(
+            width: double.infinity,
+            height: 52,
+            child: FilledButton.icon(
+              onPressed: id == null ? null : (busy ? () => AppShell.of(context).goTo(1) : _download),
+              style: FilledButton.styleFrom(
+                backgroundColor: busy ? RuajColors.accentContainer : RuajColors.accent,
+                foregroundColor: busy ? RuajColors.onAccentContainer : RuajColors.onAccent,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                textStyle: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+              ),
+              icon: Icon(icon, size: 22),
+              label: Text(label),
+            ),
+          ),
+        );
+      },
     );
   }
 }

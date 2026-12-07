@@ -165,3 +165,14 @@ class YoutubeService {
 
   Stream<List<int>> open(StreamInfo info) => _yt.videos.streamsClient.get(info);
 }
+
+/// Formati që shkarkohet me një klik: 720p (ose më i miri) për video,
+/// cilësia më e lartë për audio.
+DownloadOption? defaultOption(VideoDetails d, MediaKind k) {
+  final list = k == MediaKind.video ? d.video : d.audio;
+  if (list.isEmpty) return null;
+  if (k == MediaKind.video) {
+    return list.firstWhere((o) => o.label.startsWith('720'), orElse: () => list.first);
+  }
+  return list.first;
+}
