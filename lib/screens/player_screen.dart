@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -74,6 +75,7 @@ class _AudioPlayerScreenState extends State<AudioPlayerScreen> {
     SharedPreferences.getInstance().then((p) {
       if (mounted) setState(() => _favorites = (p.getStringList(_favKey) ?? const []).toSet());
     });
+    _showOnLockScreen(true);
     final target = widget.queue[widget.startIndex];
     if (!_c.isPlayingQueue(widget.queue, target)) {
       _c.playQueue(widget.queue, widget.startIndex).catchError((Object _) {
@@ -84,6 +86,14 @@ class _AudioPlayerScreenState extends State<AudioPlayerScreen> {
     } else if (!_player.playing) {
       _player.play();
     }
+  }
+
+  static const _lockChannel = MethodChannel('ruaj/lockscreen');
+
+  /// Android: kur luajtësi është i hapur, shfaqet edhe mbi ekranin e kyçur.
+  static void _showOnLockScreen(bool on) {
+    if (!Platform.isAndroid) return;
+    _lockChannel.invokeMethod<void>('showWhenLocked', on).catchError((Object _) {});
   }
 
   void _refresh() {
@@ -135,6 +145,7 @@ class _AudioPlayerScreenState extends State<AudioPlayerScreen> {
   @override
   void dispose() {
     // Luajtësi NUK ndalet: muzika vazhdon në sfond.
+    _showOnLockScreen(false);
     for (final s in _subs) {
       s.cancel();
     }
@@ -206,40 +217,6 @@ class _AudioPlayerScreenState extends State<AudioPlayerScreen> {
                   icon: const Icon(Icons.more_vert, size: 22, color: RuajColors.text),
                   onPressed: _more,
                 ),
-              ],
-            ),
-          );
-
-    // --- "Pa rrjet" ---
-    final offlinePill = ios
-        ? Container(
-            height: 28,
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            decoration: BoxDecoration(color: RuajColors.accentSoft, borderRadius: BorderRadius.circular(14)),
-            child: const Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(CupertinoIcons.wifi_slash, size: 15, color: RuajColors.accent),
-                SizedBox(width: 6),
-                Text('Pa rrjet · luhet nga telefoni',
-                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: RuajColors.accent)),
-              ],
-            ),
-          )
-        : Container(
-            height: 32,
-            padding: const EdgeInsets.only(left: 8, right: 12),
-            decoration: BoxDecoration(
-              border: Border.all(color: const Color(0xFF2F5C43)),
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: const Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(Icons.wifi_off, size: 18, color: RuajColors.accent),
-                SizedBox(width: 8),
-                Text('Offline · nga memoria e telefonit',
-                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: RuajColors.onAccentContainer)),
               ],
             ),
           );
@@ -355,7 +332,7 @@ class _AudioPlayerScreenState extends State<AudioPlayerScreen> {
         child: LayoutBuilder(
           builder: (context, c) {
             // Kopertina katrore si në dizajn; zvogëlohet në ekrane të ulëta.
-            final fixed = ios ? 470.0 : 490.0;
+            final fixed = ios ? 420.0 : 440.0;
             final art = (c.maxWidth - 64).clamp(120.0, (c.maxHeight - fixed).clamp(120.0, 400.0));
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -370,9 +347,7 @@ class _AudioPlayerScreenState extends State<AudioPlayerScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  SizedBox(height: ios ? 14 : 12),
-                  Align(alignment: ios ? Alignment.center : Alignment.centerLeft, child: offlinePill),
-                  const SizedBox(height: 20),
+                  SizedBox(height: ios ? 16 : 12),
                   Center(child: _Artwork(size: art, radius: ios ? 20 : 28)),
                   SizedBox(height: ios ? 24 : 20),
                   Row(

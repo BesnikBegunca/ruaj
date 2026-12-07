@@ -1,3 +1,6 @@
+import 'dart:io';
+
+import 'package:flutter/services.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:just_audio_background/just_audio_background.dart';
 
@@ -30,9 +33,26 @@ class AudioController {
     return true;
   }
 
+  Uri? _artUri;
+
+  /// Kopertina e luajtësit (e njëjta si në dizajn) për njoftimin dhe ekranin e kyçur.
+  Future<Uri?> _artwork() async {
+    if (_artUri != null) return _artUri;
+    try {
+      final f = File('${DownloadManager.instance.dir.path}/.artwork.png');
+      if (!f.existsSync()) {
+        final data = await rootBundle.load('assets/images/artwork.png');
+        await f.writeAsBytes(data.buffer.asUint8List(), flush: true);
+      }
+      _artUri = f.uri;
+    } catch (_) {}
+    return _artUri;
+  }
+
   Future<void> playQueue(List<DownloadItem> items, int startIndex) async {
     _queue = List.of(items);
     final dm = DownloadManager.instance;
+    final art = await _artwork();
     final sources = <AudioSource>[
       for (final e in _queue)
         AudioSource.file(
@@ -43,7 +63,7 @@ class AudioController {
             artist: e.author.isEmpty ? 'Ruaj' : e.author,
             album: 'Ruaj',
             duration: e.duration,
-            artUri: dm.thumbOf(e)?.uri,
+            artUri: art ?? dm.thumbOf(e)?.uri,
           ),
         ),
     ];
