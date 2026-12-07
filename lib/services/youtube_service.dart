@@ -1,0 +1,142 @@
+import 'dart:io';
+
+import 'package:youtube_explode_dart/youtube_explode_dart.dart';
+
+import '../models/download_item.dart';
+
+/// Një mundësi shkarkimi që i shfaqet përdoruesit në panelin "Shkarko".
+class DownloadOption {
+  DownloadOption({
+    required this.kind,
+    required this.label,
+    required this.container,
+    required this.bytes,
+    required this.stream,
+    required this.sortKey,
+  });
+
+  final MediaKind kind;
+  final String label; // "720p" / "128 kbps"
+  final String container; // mp4 / m4a / webm
+  final int bytes;
+  final StreamInfo stream;
+  final num sortKey;
+}
+
+class VideoDetails {
+  VideoDetails({
+    required this.id,
+    required this.title,
+    required this.author,
+    required this.duration,
+    required this.thumbnailUrl,
+    required this.video,
+    required this.audio,
+  });
+
+  final String id;
+  final String title;
+  final String author;
+  final Duration? duration;
+  final String thumbnailUrl;
+  final List<DownloadOption> video;
+  final List<DownloadOption> audio;
+}
+
+class YoutubeService {
+  YoutubeService._();
+  static final YoutubeService instance = YoutubeService._();
+
+  final YoutubeExplode _yt = YoutubeExplode();
+
+  static final RegExp _idRe = RegExp(r'(?:v=|/shorts/|youtu\.be/|/embed/|/live/)([A-Za-z0-9_-]{11})');
+
+  /// Kthen ID-në e videos nëse URL-ja është faqe videoje, përndryshe null.
+  static String? videoIdFromUrl(String? url) {
+    if (url == null || url.isEmpty) return null;
+    final uri = Uri.tryParse(url);
+    if (uri == null) return null;
+    final host = uri.host.toLowerCase();
+    if (!(host.endsWith('youtube.com') || host == 'youtu.be' || host.endsWith('youtube-nocookie.com'))) {
+      return null;
+    }
+    final m = _idRe.firstMatch(url);
+    return m?.group(1);
+  }
+
+  Future<VideoDetails> fetch(String videoId) async {
+    final video = await _yt.videos.get(videoId);
+    final manifest = await _manifest(videoId);
+
+    // Video: streamet "muxed" kanë figurë + zë në një skedar (zakonisht deri 360p/720p).
+    final seen = <String>{};
+    final videoOpts = <DownloadOption>[];
+    final muxed = manifest.muxed.toList()
+      ..sort((a, b) => b.videoResolution.height.compareTo(a.videoResolution.height));
+    for (final s in muxed) {
+      final key = '${s.qualityLabel}-${s.container.name}';
+      if (!seen.add(key)) continue;
+      if (Platform.isIOS && s.container.name != 'mp4') continue; // iOS luan vetëm mp4
+      videoOpts.add(DownloadOption(
+        kind: MediaKind.video,
+        label: s.qualityLabel,
+        container: s.container.name,
+        bytes: s.size.totalBytes,
+        stream: s,
+        sortKey: s.videoResolution.height,
+      ));
+    }
+
+    // Audio: preferojmë mp4/m4a (AAC) sepse luhet kudo, edhe në iPhone.
+    final audioOpts = <DownloadOption>[];
+    final audio = manifest.audioOnly.toList()
+      ..sort((a, b) => b.bitrate.bitsPerSecond.compareTo(a.bitrate.bitsPerSecond));
+    final seenA = <String>{};
+    for (final s in audio) {
+      final isMp4 = s.container.name == 'mp4';
+      if (Platform.isIOS && !isMp4) continue;
+      final kbps = s.bitrate.kiloBitsPerSecond.round();
+      final ext = isMp4 ? 'm4a' : s.container.name;
+      final key = '$ext-${(kbps / 32).round()}';
+      if (!seenA.add(key)) continue;
+      audioOpts.add(DownloadOption(
+        kind: MediaKind.audio,
+        label: '$kbps kbps',
+        container: ext,
+        bytes: s.size.totalBytes,
+        stream: s,
+        sortKey: kbps,
+      ));
+    }
+    audioOpts.sort((a, b) {
+      final am = a.container == 'm4a' ? 1 : 0;
+      final bm = b.container == 'm4a' ? 1 : 0;
+      if (am != bm) return bm - am;
+      return b.sortKey.compareTo(a.sortKey);
+    });
+
+    return VideoDetails(
+      id: videoId,
+      title: video.title,
+      author: video.author,
+      duration: video.duration,
+      thumbnailUrl: video.thumbnails.mediumResUrl,
+      video: videoOpts,
+      audio: audioOpts.take(4).toList(),
+    );
+  }
+
+  Future<StreamManifest> _manifest(String videoId) async {
+    try {
+      return await _yt.videos.streamsClient.getManifest(videoId);
+    } catch (_) {
+      // Prova e dytë me klientë të tjerë të YouTube (ndihmon kur i pari bllokohet).
+      return _yt.videos.streamsClient.getManifest(
+        videoId,
+        ytClients: [YoutubeApiClient.ios, YoutubeApiClient.androidVr],
+      );
+    }
+  }
+
+  Stream<List<int>> open(StreamInfo info) => _yt.videos.streamsClient.get(info);
+}

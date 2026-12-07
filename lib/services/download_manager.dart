@@ -1,0 +1,231 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../models/download_item.dart';
+import 'youtube_service.dart';
+
+/// Menaxhon shkarkimet: i nis, ruan progresin dhe listën e skedarëve.
+class DownloadManager extends ChangeNotifier {
+  DownloadManager._();
+  static final DownloadManager instance = DownloadManager._();
+
+  static const _prefsKey = 'ruaj.downloads.v1';
+
+  final List<DownloadItem> _items = [];
+  final Map<String, Future<void> Function()> _cancelers = {};
+  late Directory _dir;
+  bool _ready = false;
+
+  List<DownloadItem> get items => List.unmodifiable(_items);
+  List<DownloadItem> get active => _items.where((e) => e.isActive).toList();
+  List<DownloadItem> get done => _items.where((e) => e.isDone).toList();
+  List<DownloadItem> get failed =>
+      _items.where((e) => e.status == DownloadStatus.failed || e.status == DownloadStatus.cancelled).toList();
+  int get totalStoredBytes => done.fold(0, (s, e) => s + e.totalBytes);
+
+  Directory get dir => _dir;
+
+  File fileOf(DownloadItem item) => File('${_dir.path}/${item.fileName}');
+  File? thumbOf(DownloadItem item) {
+    final t = item.thumbFileName;
+    if (t == null) return null;
+    final f = File('${_dir.path}/$t');
+    return f.existsSync() ? f : null;
+  }
+
+  Future<void> init() async {
+    if (_ready) return;
+    final docs = await getApplicationDocumentsDirectory();
+    _dir = Directory('${docs.path}/Ruaj');
+    if (!_dir.existsSync()) _dir.createSync(recursive: true);
+
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_prefsKey);
+    if (raw != null) {
+      try {
+        final list = (jsonDecode(raw) as List).cast<Map<String, dynamic>>();
+        for (final j in list) {
+          final item = DownloadItem.fromJson(j);
+          // Shkarkimet që u ndërprenë kur u mbyll aplikacioni.
+          if (item.isActive) {
+            item.status = DownloadStatus.failed;
+            item.error = 'U ndërpre';
+          }
+          if (item.isDone && !fileOf(item).existsSync()) continue;
+          _items.add(item);
+        }
+      } catch (_) {/* listë e dëmtuar: fillo nga e para */}
+    }
+    _ready = true;
+    notifyListeners();
+  }
+
+  Future<void> _save() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_prefsKey, jsonEncode(_items.map((e) => e.toJson()).toList()));
+  }
+
+  static String _safeName(String s) {
+    final cleaned = s.replaceAll(RegExp(r'[\\/:*?"<>|\n\r\t]'), ' ').replaceAll(RegExp(r'\s+'), ' ').trim();
+    return cleaned.length > 60 ? cleaned.substring(0, 60).trim() : cleaned;
+  }
+
+  /// Nis shkarkimin e një mundësie të zgjedhur.
+  DownloadItem start(VideoDetails details, DownloadOption opt) {
+    final id = '${details.id}-${DateTime.now().millisecondsSinceEpoch}';
+    final base = _safeName(details.title).isEmpty ? details.id : _safeName(details.title);
+    final suffix = opt.kind == MediaKind.audio ? 'audio' : opt.label;
+    final item = DownloadItem(
+      id: id,
+      videoId: details.id,
+      title: details.title,
+      author: details.author,
+      kind: opt.kind,
+      quality: opt.label,
+      container: opt.container,
+      fileName: '$base [$suffix] ${details.id}.${opt.container}',
+      totalBytes: opt.bytes,
+      durationSeconds: details.duration?.inSeconds,
+    );
+    _items.insert(0, item);
+    notifyListeners();
+    _save();
+    _saveThumb(item, details.thumbnailUrl);
+    _run(item, opt);
+    return item;
+  }
+
+  Future<void> _run(DownloadItem item, DownloadOption opt) async {
+    final file = fileOf(item);
+    IOSink? sink;
+    try {
+      final out = file.openWrite();
+      sink = out;
+      item.status = DownloadStatus.downloading;
+      item.receivedBytes = 0;
+      notifyListeners();
+
+      final completer = Completer<void>();
+      var lastNotify = DateTime.now();
+      var lastBytes = 0;
+      var lastSpeedAt = DateTime.now();
+
+      final sub = YoutubeService.instance.open(opt.stream).listen(
+        (chunk) {
+          out.add(chunk);
+          item.receivedBytes += chunk.length;
+          final now = DateTime.now();
+          final dt = now.difference(lastSpeedAt).inMilliseconds;
+          if (dt >= 1000) {
+            item.speed = (item.receivedBytes - lastBytes) * 1000 / dt;
+            lastBytes = item.receivedBytes;
+            lastSpeedAt = now;
+          }
+          if (now.difference(lastNotify).inMilliseconds > 250) {
+            lastNotify = now;
+            notifyListeners();
+          }
+        },
+        onError: (Object e, StackTrace st) {
+          if (!completer.isCompleted) completer.completeError(e, st);
+        },
+        onDone: () {
+          if (!completer.isCompleted) completer.complete();
+        },
+        cancelOnError: true,
+      );
+      _cancelers[item.id] = () async {
+        await sub.cancel();
+        if (!completer.isCompleted) completer.complete();
+      };
+      await completer.future;
+      await out.flush();
+      await out.close();
+      sink = null;
+
+      if (item.status == DownloadStatus.cancelled) {
+        if (file.existsSync()) file.deleteSync();
+      } else {
+        item.status = DownloadStatus.done;
+        item.receivedBytes = file.lengthSync();
+      }
+    } catch (e) {
+      try {
+        await sink?.close();
+      } catch (_) {}
+      if (file.existsSync()) file.deleteSync();
+      if (item.status != DownloadStatus.cancelled) {
+        item.status = DownloadStatus.failed;
+        item.error = 'Shkarkimi dështoi. Provo përsëri.';
+        debugPrint('Ruaj: download failed: $e');
+      }
+    } finally {
+      _cancelers.remove(item.id);
+      item.speed = 0;
+      notifyListeners();
+      _save();
+    }
+  }
+
+  Future<void> _saveThumb(DownloadItem item, String url) async {
+    try {
+      final client = HttpClient();
+      final req = await client.getUrl(Uri.parse(url));
+      final res = await req.close();
+      if (res.statusCode != 200) return;
+      final name = '${item.id}.jpg';
+      final f = File('${_dir.path}/$name');
+      await res.pipe(f.openWrite());
+      client.close();
+      item.thumbFileName = name;
+      notifyListeners();
+      _save();
+    } catch (_) {/* fotoja nuk është e domosdoshme */}
+  }
+
+  /// Anulon shkarkimin në progres.
+  Future<void> cancel(DownloadItem item) async {
+    item.status = DownloadStatus.cancelled;
+    final cancelFn = _cancelers.remove(item.id);
+    // _run() mbyll skedarin dhe e fshin pasi të ndalet.
+    if (cancelFn != null) await cancelFn();
+    _items.remove(item);
+    notifyListeners();
+    _save();
+  }
+
+  /// Provon përsëri një shkarkim që dështoi.
+  Future<void> retry(DownloadItem item) async {
+    _items.remove(item);
+    notifyListeners();
+    final details = await YoutubeService.instance.fetch(item.videoId);
+    final all = [...details.video, ...details.audio];
+    final opt = all.firstWhere(
+      (o) => o.kind == item.kind && o.label == item.quality && o.container == item.container,
+      orElse: () => item.kind == MediaKind.audio ? details.audio.first : details.video.first,
+    );
+    start(details, opt);
+  }
+
+  /// Fshin skedarin nga telefoni.
+  Future<void> delete(DownloadItem item) async {
+    final f = fileOf(item);
+    if (f.existsSync()) f.deleteSync();
+    final t = thumbOf(item);
+    if (t != null) t.deleteSync();
+    _items.remove(item);
+    notifyListeners();
+    _save();
+  }
+
+  void removeFromList(DownloadItem item) {
+    _items.remove(item);
+    notifyListeners();
+    _save();
+  }
+}
