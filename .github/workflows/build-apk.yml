@@ -38,6 +38,9 @@ jobs:
       - name: Paketat
         run: flutter pub get
 
+      - name: Ikona e aplikacionit
+        run: dart run flutter_launcher_icons
+
       - name: Analizo kodin
         run: flutter analyze --no-fatal-infos --no-fatal-warnings
 

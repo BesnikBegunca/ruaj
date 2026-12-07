@@ -29,6 +29,7 @@ cd ruaj
 flutter create --org com.besnikbegunca --project-name ruaj --platforms=android,ios .
 
 flutter pub get
+dart run flutter_launcher_icons   # vendos ikonën (logo "Vala")
 flutter run
 ```
 
