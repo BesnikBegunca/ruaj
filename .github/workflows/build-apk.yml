@@ -1,0 +1,57 @@
+name: Build APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Krijo skedarët e platformave
+        run: flutter create --org com.besnikbegunca --project-name ruaj --platforms=android,ios .
+
+      - name: Paketat
+        run: flutter pub get
+
+      - name: Analizo kodin
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings
+
+      - name: Testet
+        run: flutter test
+
+      - name: Ndërto APK
+        run: flutter build apk --release
+
+      - name: Riemërto
+        run: cp build/app/outputs/flutter-apk/app-release.apk Ruaj.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Ruaj-apk
+          path: Ruaj.apk
+
+      - name: Publiko si Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: Ruaj (build ${{ github.run_number }})
+          body: APK për testim. Shkarko Ruaj.apk në telefon dhe instaloje.
+          files: Ruaj.apk
+          make_latest: true
