@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
+import '../models/download_item.dart';
 import '../services/youtube_service.dart';
 import '../theme.dart';
 import '../widgets/download_sheet.dart';
@@ -24,7 +25,8 @@ class _BrowserScreenState extends State<BrowserScreen> {
   final _focus = FocusNode();
   String _url = _home;
   String? _videoId;
-  String? _announcedId;
+  String? _prefetchId;
+  VideoDetails? _info;
   int _progress = 0;
   bool _canGoBack = false;
   Timer? _poll;
@@ -76,15 +78,13 @@ class _BrowserScreenState extends State<BrowserScreen> {
         if (!_focus.hasFocus) _urlCtrl.text = _displayUrl(u);
       });
     }
-    if (id != null && id != _announcedId && !isCupertino(context)) {
-      _announcedId = id;
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(
-          content: const Text('U gjet 1 video në këtë faqe'),
-          margin: const EdgeInsets.fromLTRB(16, 0, 16, 88),
-          action: SnackBarAction(label: 'Shiko', onPressed: _openSheet),
-        ));
+    if (id != null && id != _prefetchId) {
+      _prefetchId = id;
+      _info = YoutubeService.instance.cached(id);
+      // Merr formatet që tani, që paneli "Shkarko si" të hapet pa pritur.
+      YoutubeService.instance.details(id).then((d) {
+        if (mounted && _videoId == id) setState(() => _info = d);
+      }, onError: (Object _) {});
     }
   }
 
@@ -214,46 +214,44 @@ class _BrowserScreenState extends State<BrowserScreen> {
           ],
         ),
         Positioned(
+          left: 16,
           right: 16,
           bottom: 16,
-          child: AnimatedScale(
-            scale: _videoId != null ? 1 : 0,
-            duration: const Duration(milliseconds: 200),
-            curve: Curves.easeOutBack,
-            child: ios ? _iosButton() : _androidFab(),
+          child: AnimatedSlide(
+            offset: _videoId != null ? Offset.zero : const Offset(0, 2),
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
+            child: _downloadBar(ios),
           ),
         ),
       ],
     );
   }
 
-  Widget _iosButton() => DecoratedBox(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(26),
-          boxShadow: const [BoxShadow(color: Color(0x73000000), blurRadius: 24, offset: Offset(0, 8))],
-        ),
-        child: CupertinoButton(
-          color: RuajColors.accent,
-          borderRadius: BorderRadius.circular(26),
-          padding: const EdgeInsets.fromLTRB(18, 14, 22, 14),
-          onPressed: _openSheet,
-          child: const Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(CupertinoIcons.arrow_down_to_line, color: RuajColors.onAccent, size: 20),
-              SizedBox(width: 8),
-              Text('Shkarko', style: TextStyle(color: RuajColors.onAccent, fontSize: 16, fontWeight: FontWeight.w700)),
-            ],
+  /// Butoni "Shkarko" me gjerësi të plotë dhe madhësinë në MB.
+  Widget _downloadBar(bool ios) {
+    final info = _info != null && _info!.id == _videoId ? _info : null;
+    final opt = info == null ? null : (defaultOption(info, MediaKind.video) ?? defaultOption(info, MediaKind.audio));
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(14),
+        boxShadow: const [BoxShadow(color: Color(0x73000000), blurRadius: 24, offset: Offset(0, 8))],
+      ),
+      child: SizedBox(
+        width: double.infinity,
+        height: 52,
+        child: FilledButton.icon(
+          onPressed: _videoId == null ? null : _openSheet,
+          style: FilledButton.styleFrom(
+            backgroundColor: RuajColors.accent,
+            foregroundColor: RuajColors.onAccent,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            textStyle: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
           ),
+          icon: Icon(ios ? CupertinoIcons.arrow_down_to_line : Icons.download, size: 22),
+          label: Text(opt == null ? 'Shkarko' : 'Shkarko · ${formatBytes(opt.bytes)}'),
         ),
-      );
-
-  Widget _androidFab() => FloatingActionButton.extended(
-        heroTag: 'dl',
-        onPressed: _openSheet,
-        backgroundColor: RuajColors.accent,
-        foregroundColor: RuajColors.onAccent,
-        icon: const Icon(Icons.download),
-        label: const Text('Shkarko', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500)),
-      );
+      ),
+    );
+  }
 }

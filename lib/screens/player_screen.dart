@@ -11,14 +11,16 @@ import '../services/download_manager.dart';
 import '../theme.dart';
 
 /// Hap një skedar të ruajtur në luajtësin e duhur.
-void openItem(BuildContext context, DownloadItem item) {
-  final route = item.kind == MediaKind.audio
+/// [music]: luaje si këngë (edhe nëse është video deri në 7 minuta).
+void openItem(BuildContext context, DownloadItem item, {bool music = false}) {
+  final route = item.kind == MediaKind.audio || music
       ? MaterialPageRoute<void>(
           fullscreenDialog: true,
           builder: (_) {
-            final queue = DownloadManager.instance.done.where((e) => e.kind == MediaKind.audio).toList();
+            final queue = DownloadManager.instance.music;
+            if (!queue.any((e) => e.id == item.id)) queue.insert(0, item);
             final start = queue.indexWhere((e) => e.id == item.id);
-            return AudioPlayerScreen(queue: queue, startIndex: start < 0 ? 0 : start);
+            return AudioPlayerScreen(queue: queue, startIndex: start);
           },
         )
       : MaterialPageRoute<void>(builder: (_) => VideoPlayerScreen(item: item));
@@ -129,7 +131,7 @@ class _AudioPlayerScreenState extends State<AudioPlayerScreen> {
             ? const Column(
                 children: [
                   Text('PO LUHET NGA', style: TextStyle(fontSize: 11, color: RuajColors.muted, letterSpacing: 0.4)),
-                  Text('Shkarkimet', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                  Text('Muzika', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
                 ],
               )
             : const Text('Po luhet', style: TextStyle(fontSize: 20)),

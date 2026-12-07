@@ -43,19 +43,27 @@ class _DownloadSheetState extends State<DownloadSheet> {
     _load();
   }
 
+  void _apply(VideoDetails d) {
+    _details = d;
+    if (d.video.isEmpty && d.audio.isNotEmpty) _kind = MediaKind.audio;
+    _picked = _defaultFor(_kind);
+  }
+
   Future<void> _load() async {
+    // Nëse të dhënat janë marrë kur u hap videoja, shfaqi menjëherë.
+    final ready = YoutubeService.instance.cached(widget.videoId);
+    if (ready != null) {
+      setState(() => _apply(ready));
+      return;
+    }
     setState(() {
       _error = null;
       _details = null;
     });
     try {
-      final d = await YoutubeService.instance.fetch(widget.videoId);
+      final d = await YoutubeService.instance.details(widget.videoId);
       if (!mounted) return;
-      setState(() {
-        _details = d;
-        if (d.video.isEmpty && d.audio.isNotEmpty) _kind = MediaKind.audio;
-        _picked = _defaultFor(_kind);
-      });
+      setState(() => _apply(d));
     } catch (e) {
       if (mounted) setState(() => _error = e);
     }
@@ -64,14 +72,7 @@ class _DownloadSheetState extends State<DownloadSheet> {
   List<DownloadOption> get _opts =>
       _details == null ? const [] : (_kind == MediaKind.video ? _details!.video : _details!.audio);
 
-  DownloadOption? _defaultFor(MediaKind k) {
-    final list = k == MediaKind.video ? _details!.video : _details!.audio;
-    if (list.isEmpty) return null;
-    if (k == MediaKind.video) {
-      return list.firstWhere((o) => o.label.startsWith('720'), orElse: () => list.first);
-    }
-    return list.first;
-  }
+  DownloadOption? _defaultFor(MediaKind k) => defaultOption(_details!, k);
 
   void _setKind(MediaKind k) => setState(() {
         _kind = k;
@@ -298,4 +299,14 @@ class _DownloadSheetState extends State<DownloadSheet> {
       ),
     );
   }
+}
+
+/// Formati i zgjedhur paraprakisht: 720p për video, cilësia më e lartë për audio.
+DownloadOption? defaultOption(VideoDetails d, MediaKind k) {
+  final list = k == MediaKind.video ? d.video : d.audio;
+  if (list.isEmpty) return null;
+  if (k == MediaKind.video) {
+    return list.firstWhere((o) => o.label.startsWith('720'), orElse: () => list.first);
+  }
+  return list.first;
 }

@@ -30,6 +30,11 @@ class DownloadManager extends ChangeNotifier {
 
   Directory get dir => _dir;
 
+  /// Këngët: audio, ose video deri në 7 minuta.
+  static bool isMusic(DownloadItem e) =>
+      e.kind == MediaKind.audio || (e.durationSeconds != null && e.durationSeconds! <= 7 * 60);
+  List<DownloadItem> get music => done.where(isMusic).toList();
+
   File fileOf(DownloadItem item) => File('${_dir.path}/${item.fileName}');
   File? thumbOf(DownloadItem item) {
     final t = item.thumbFileName;
@@ -203,7 +208,7 @@ class DownloadManager extends ChangeNotifier {
   Future<void> retry(DownloadItem item) async {
     _items.remove(item);
     notifyListeners();
-    final details = await YoutubeService.instance.fetch(item.videoId);
+    final details = await YoutubeService.instance.details(item.videoId);
     final all = [...details.video, ...details.audio];
     final opt = all.firstWhere(
       (o) => o.kind == item.kind && o.label == item.quality && o.container == item.container,

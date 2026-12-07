@@ -22,7 +22,7 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
 
   bool _match(DownloadItem i) {
     if (_filter == _Filter.video && i.kind != MediaKind.video) return false;
-    if (_filter == _Filter.audio && i.kind != MediaKind.audio) return false;
+    if (_filter == _Filter.audio && !DownloadManager.isMusic(i)) return false;
     if (_query.isNotEmpty && !i.title.toLowerCase().contains(_query.toLowerCase())) return false;
     return true;
   }

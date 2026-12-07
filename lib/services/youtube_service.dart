@@ -64,9 +64,34 @@ class YoutubeService {
     return m?.group(1);
   }
 
+  final Map<String, Future<VideoDetails>> _pending = {};
+  final Map<String, VideoDetails> _ready = {};
+
+  /// Të dhënat e gatshme (pa pritur), nëse janë marrë më parë.
+  VideoDetails? cached(String videoId) => _ready[videoId];
+
+  /// Merr të dhënat një herë dhe i mban në memorie; thirret sapo hapet videoja,
+  /// që paneli "Shkarko si" të hapet menjëherë.
+  Future<VideoDetails> details(String videoId) {
+    final ready = _ready[videoId];
+    if (ready != null) return Future.value(ready);
+    final pending = _pending[videoId];
+    if (pending != null) return pending;
+    final f = fetch(videoId);
+    _pending[videoId] = f;
+    f.then((d) {
+      _pending.remove(videoId);
+      if (_ready.length > 20) _ready.remove(_ready.keys.first);
+      _ready[videoId] = d;
+    }, onError: (Object _) {
+      _pending.remove(videoId);
+    });
+    return f;
+  }
+
   Future<VideoDetails> fetch(String videoId) async {
-    final video = await _yt.videos.get(videoId);
-    final manifest = await _manifest(videoId);
+    // Të dhënat e videos dhe formatet merren njëkohësisht.
+    final (video, manifest) = await (_yt.videos.get(videoId), _manifest(videoId)).wait;
 
     // Video: streamet "muxed" kanë figurë + zë në një skedar (zakonisht deri 360p/720p).
     final seen = <String>{};

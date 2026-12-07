@@ -2,7 +2,6 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import '../main.dart';
-import '../models/download_item.dart';
 import '../services/download_manager.dart';
 import '../theme.dart';
 import '../widgets/media_tiles.dart';
@@ -20,7 +19,7 @@ class MusicScreen extends StatelessWidget {
     return ListenableBuilder(
       listenable: DownloadManager.instance,
       builder: (context, _) {
-        final songs = DownloadManager.instance.done.where((e) => e.kind == MediaKind.audio).toList();
+        final songs = DownloadManager.instance.music;
         final totalSec = songs.fold<int>(0, (s, e) => s + (e.durationSeconds ?? 0));
 
         return ListView(
@@ -46,7 +45,7 @@ class MusicScreen extends StatelessWidget {
                     const SizedBox(height: 12),
                     const Text('Nuk ke muzikë të ruajtur', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500)),
                     const SizedBox(height: 4),
-                    const Text('Te paneli "Shkarko" zgjidh "Vetëm audio".', style: TextStyle(color: RuajColors.muted)),
+                    const Text('Këtu dalin audio dhe videot deri në 7 minuta.', textAlign: TextAlign.center, style: TextStyle(color: RuajColors.muted)),
                     const SizedBox(height: 16),
                     OutlinedButton(onPressed: () => AppShell.of(context).goTo(0), child: const Text('Hap shfletuesin')),
                   ],
@@ -60,7 +59,7 @@ class MusicScreen extends StatelessWidget {
                         style: const TextStyle(color: RuajColors.muted, fontSize: 13)),
                   ),
                   FilledButton.icon(
-                    onPressed: () => openItem(context, songs.first),
+                    onPressed: () => openItem(context, songs.first, music: true),
                     style: FilledButton.styleFrom(
                       backgroundColor: RuajColors.accent,
                       foregroundColor: RuajColors.onAccent,
@@ -74,7 +73,7 @@ class MusicScreen extends StatelessWidget {
               ...songs.map((s) => SavedTile(
                     key: ValueKey(s.id),
                     item: s,
-                    onTap: () => openItem(context, s),
+                    onTap: () => openItem(context, s, music: true),
                     trailing: const Padding(
                       padding: EdgeInsets.only(left: 8),
                       child: Icon(Icons.play_circle_outline, color: RuajColors.accent),
