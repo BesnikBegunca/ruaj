@@ -169,16 +169,18 @@ class _DownloadSheetState extends State<DownloadSheet> {
           ),
           const SizedBox(height: 12),
           SizedBox(
-            height: ios ? 52 : 48,
+            // I njëjtë në iOS dhe Android: gjerësi e plotë, 52px, me madhësinë në MB.
+            width: double.infinity,
+            height: 52,
             child: FilledButton.icon(
               onPressed: _picked == null ? null : _start,
               style: FilledButton.styleFrom(
                 backgroundColor: RuajColors.accent,
                 foregroundColor: RuajColors.onAccent,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(ios ? 14 : 24)),
-                textStyle: TextStyle(fontSize: ios ? 17 : 15, fontWeight: ios ? FontWeight.w700 : FontWeight.w500),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                textStyle: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
               ),
-              icon: Icon(ios ? CupertinoIcons.arrow_down_to_line : Icons.download),
+              icon: Icon(ios ? CupertinoIcons.arrow_down_to_line : Icons.download, size: 22),
               label: Text(_picked == null ? 'Shkarko' : 'Shkarko · ${formatBytes(_picked!.bytes)}'),
             ),
           ),
