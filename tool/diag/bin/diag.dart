@@ -1,31 +1,23 @@
-import 'dart:async';
-
-import 'package:diag/models/download_item.dart';
-import 'package:diag/services/youtube_service.dart';
+import 'package:youtube_explode_dart/youtube_explode_dart.dart';
 
 Future<void> main() async {
-  final svc = YoutubeService.instance;
-  for (final q in ['dua lipa houdini', 'tayna', 'noizy', 'eminem lose yourself', 'dafina zeqiri']) {
-    final page = await svc.search(q).timeout(const Duration(seconds: 20));
-    print('### "$q": ${page.items.length} rezultate');
-    var ok = 0;
-    for (final r in page.items.take(4)) {
-      final sw = Stopwatch()..start();
-      try {
-        final d = await svc.fetch(r.id).timeout(const Duration(seconds: 90));
-        final opt = defaultOption(d, MediaKind.audio) ?? defaultOption(d, MediaKind.video);
-        if (opt == null) throw StateError('pa formate');
-        var got = 0;
-        await for (final ch in svc.open(opt.stream).timeout(const Duration(seconds: 30))) {
-          got += ch.length;
-          if (got > 256 * 1024) break;
-        }
-        ok++;
-        print('  OK   ${sw.elapsedMilliseconds} ms  ${opt.container} ${opt.label} ${opt.bytes ~/ 1024} KB | ${r.author} | ${r.title}');
-      } catch (e) {
-        print('  FAIL ${sw.elapsedMilliseconds} ms  ${e.toString().split('\n').first} | ${r.author} | ${r.title}');
-      }
+  final yt = YoutubeExplode();
+  try {
+    final r = await yt.search.search('eminem lose yourself');
+    print('search v3: ${r.length} results ${r.runtimeType}');
+    for (final v in r.take(3)) {
+      print('  ${v.id} ${v.title}');
     }
-    print('  -> $ok/4');
+  } catch (e, st) {
+    print('search v3 FAIL: $e\n$st');
   }
+  for (final id in ['xFYQQPAOz7Y', 'tR1ECf4sEpw', 'dQw4w9WgXcQ']) {
+    try {
+      final m = await yt.videos.streamsClient.getManifest(id).timeout(const Duration(seconds: 20));
+      print('manifest $id OK audio=${m.audioOnly.length}');
+    } catch (e) {
+      print('manifest $id FAIL ${e.toString().split('\n').first}');
+    }
+  }
+  yt.close();
 }
