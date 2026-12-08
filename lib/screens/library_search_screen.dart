@@ -61,7 +61,7 @@ class _LibrarySearchScreenState extends State<LibrarySearchScreen> {
 
   Future<void> _importFiles() async {
     try {
-      final res = await FilePicker.platform.pickFiles(
+      final res = await FilePicker.pickFiles(
         type: Platform.isIOS ? FileType.custom : FileType.audio,
         allowedExtensions: Platform.isIOS ? kAudioExtensions : null,
         allowMultiple: true,
