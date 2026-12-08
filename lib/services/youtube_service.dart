@@ -213,7 +213,7 @@ class YoutubeService {
     });
   }
 
-  static const _clientSets = <List<YoutubeApiClient>?>[
+  static final _clientSets = <List<YoutubeApiClient>?>[
     null,
     [YoutubeApiClient.android],
     [YoutubeApiClient.androidVr],
