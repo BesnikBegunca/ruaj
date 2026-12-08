@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../config.dart';
 import '../screens/player_screen.dart';
 import 'audio_controller.dart';
 
@@ -55,6 +56,8 @@ class LockScreen {
     await prefs.setBool('ruaj.lockAsked', true);
     try {
       await _ch.invokeMethod<void>('requestNotifications');
+      // Versioni për dyqane nuk e kërkon lejen "Shfaq mbi aplikacionet e tjera".
+      if (!kYoutube) return;
       final can = await _ch.invokeMethod<bool>('canDrawOverlays') ?? true;
       if (can) return;
     } catch (_) {

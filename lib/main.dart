@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:just_audio_background/just_audio_background.dart';
 
+import 'config.dart';
 import 'screens/files_screen.dart';
+import 'screens/library_search_screen.dart';
 import 'screens/music_screen.dart';
 import 'screens/search_screen.dart';
 import 'services/audio_controller.dart';
@@ -104,7 +106,8 @@ class AppShellState extends State<AppShell> {
       body: IndexedStack(
         index: index,
         children: const [
-          SearchScreen(),
+          // Versioni për dyqane përdor "Kërko" në muzikën tënde + import/lidhje.
+          kYoutube ? SearchScreen() : LibrarySearchScreen(),
           MusicScreen(),
           FilesScreen(),
         ],

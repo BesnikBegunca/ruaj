@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../config.dart';
 import '../main.dart';
 import '../models/download_item.dart';
 import '../services/audio_controller.dart';
@@ -92,8 +93,8 @@ class MusicScreen extends StatelessWidget {
                           const Text('Biblioteka është bosh',
                               style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
                           const SizedBox(height: 6),
-                          const Text('Kërko një këngë dhe shtyp shigjetën ⬇. Çdo gjë që shkarkon ruhet këtu.',
-                              textAlign: TextAlign.center, style: TextStyle(color: RuajColors.muted)),
+                          Text(kYoutube ? 'Kërko një këngë dhe shtyp shigjetën ⬇. Çdo gjë që shkarkon ruhet këtu.' : 'Shto muzikë te "Kërko": importo nga Files ose shkarko nga një lidhje.',
+                              textAlign: TextAlign.center, style: const TextStyle(color: RuajColors.muted)),
                           const SizedBox(height: 20),
                           FilledButton(
                             onPressed: () => AppShell.of(context).goTo(0),
@@ -104,7 +105,7 @@ class MusicScreen extends StatelessWidget {
                               padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
                               textStyle: const TextStyle(fontWeight: FontWeight.w700),
                             ),
-                            child: const Text('Gjej muzikë'),
+                            child: Text(kYoutube ? 'Gjej muzikë' : 'Shto muzikë'),
                           ),
                         ],
                       ),

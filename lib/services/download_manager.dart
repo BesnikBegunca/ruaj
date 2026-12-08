@@ -7,6 +7,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:youtube_explode_dart/youtube_explode_dart.dart' show VideoUnavailableException, VideoUnplayableException;
 
+import '../config.dart';
 import '../models/download_item.dart';
 import 'youtube_service.dart';
 
@@ -71,6 +72,25 @@ class DownloadManager extends ChangeNotifier {
     }
     _ready = true;
     notifyListeners();
+    await _importDroppedFiles(docs);
+  }
+
+  /// iPhone: skedarët që hidhen nga kompjuteri/Files te dosja "Ruaj" (Documents) shtohen vetë.
+  Future<void> _importDroppedFiles(Directory docs) async {
+    try {
+      final dropped = docs
+          .listSync()
+          .whereType<File>()
+          .where((f) => kAudioExtensions.contains(_ext(f.path.split('/').last)))
+          .toList();
+      if (dropped.isEmpty) return;
+      await importFiles([for (final f in dropped) (path: f.path, name: f.path.split('/').last)]);
+      for (final f in dropped) {
+        try {
+          f.deleteSync();
+        } catch (_) {}
+      }
+    } catch (_) {}
   }
 
   Future<void> _save() async {
@@ -290,6 +310,10 @@ class DownloadManager extends ChangeNotifier {
   Future<void> retry(DownloadItem item) async {
     _items.remove(item);
     notifyListeners();
+    if (item.sourceUrl != null) {
+      await downloadFromUrl(Uri.parse(item.sourceUrl!));
+      return;
+    }
     if (item.fileName.isEmpty) {
       await quickDownload(item.videoId, titleHint: item.title);
       return;
@@ -308,6 +332,171 @@ class DownloadManager extends ChangeNotifier {
       item.error = 'Nuk u lexua videoja. Provo përsëri.';
       _items.insert(0, item);
       notifyListeners();
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Versioni për dyqane: import nga Files dhe shkarkim nga lidhje direkte.
+  // ---------------------------------------------------------------------------
+
+  static String _ext(String name) {
+    final i = name.lastIndexOf('.');
+    return i < 0 ? '' : name.substring(i + 1).toLowerCase();
+  }
+
+  static String _titleFromName(String name) {
+    final i = name.lastIndexOf('.');
+    final base = i > 0 ? name.substring(0, i) : name;
+    return base.replaceAll(RegExp(r'[_]+'), ' ').trim();
+  }
+
+  String _uniqueName(String base, String ext) {
+    var name = '$base.$ext';
+    var n = 2;
+    while (File('${_dir.path}/$name').existsSync()) {
+      name = '$base ($n).$ext';
+      n++;
+    }
+    return name;
+  }
+
+  /// Kopjon skedarët e zgjedhur (nga Files/iCloud/Drive) te Muzika.
+  Future<int> importFiles(List<({String path, String name})> files) async {
+    var added = 0;
+    for (final f in files) {
+      final ext = _ext(f.name);
+      if (!kAudioExtensions.contains(ext)) continue;
+      try {
+        final title = _titleFromName(f.name);
+        final fileName = _uniqueName(_safeName(title).isEmpty ? 'kenge' : _safeName(title), ext);
+        final dest = File('${_dir.path}/$fileName');
+        await File(f.path).copy(dest.path);
+        _items.insert(
+          0,
+          DownloadItem(
+            id: 'local-${DateTime.now().microsecondsSinceEpoch}-$added',
+            videoId: '',
+            title: title,
+            author: '',
+            kind: MediaKind.audio,
+            quality: '',
+            container: ext,
+            fileName: fileName,
+            totalBytes: dest.lengthSync(),
+            receivedBytes: dest.lengthSync(),
+            status: DownloadStatus.done,
+          ),
+        );
+        added++;
+      } catch (e) {
+        debugPrint('Ruaj: import failed for ${f.name}: $e');
+      }
+    }
+    if (added > 0) {
+      notifyListeners();
+      await _save();
+    }
+    return added;
+  }
+
+  /// Shkarkon një skedar audio nga një lidhje direkte (p.sh. https://.../kenga.mp3).
+  Future<void> downloadFromUrl(Uri uri) async {
+    final rawName = uri.pathSegments.isNotEmpty ? Uri.decodeComponent(uri.pathSegments.last) : 'kenge.mp3';
+    var ext = _ext(rawName);
+    if (!kAudioExtensions.contains(ext)) ext = 'mp3';
+    final title = _titleFromName(rawName).isEmpty ? uri.host : _titleFromName(rawName);
+    final item = DownloadItem(
+      id: 'url-${DateTime.now().microsecondsSinceEpoch}',
+      videoId: '',
+      title: title,
+      author: uri.host,
+      kind: MediaKind.audio,
+      quality: '',
+      container: ext,
+      fileName: _uniqueName(_safeName(title).isEmpty ? 'kenge' : _safeName(title), ext),
+      totalBytes: 0,
+      sourceUrl: uri.toString(),
+    );
+    _items.insert(0, item);
+    notifyListeners();
+    _save();
+
+    final file = fileOf(item);
+    final client = HttpClient()..connectionTimeout = const Duration(seconds: 15);
+    IOSink? sink;
+    try {
+      final req = await client.getUrl(uri);
+      final res = await req.close().timeout(const Duration(seconds: 20));
+      if (res.statusCode < 200 || res.statusCode >= 300) {
+        throw HttpException('HTTP ${res.statusCode}', uri: uri);
+      }
+      final type = res.headers.contentType?.primaryType ?? '';
+      if (type == 'text') throw const FormatException('Lidhja nuk është skedar audio');
+      if (res.contentLength > 0) item.totalBytes = res.contentLength;
+      item.status = DownloadStatus.downloading;
+      notifyListeners();
+
+      final out = file.openWrite();
+      sink = out;
+      final completer = Completer<void>();
+      var lastNotify = DateTime.now();
+      var lastBytes = 0;
+      var lastSpeedAt = DateTime.now();
+      final sub = res.timeout(const Duration(seconds: 20)).listen(
+        (chunk) {
+          out.add(chunk);
+          item.receivedBytes += chunk.length;
+          final now = DateTime.now();
+          final dt = now.difference(lastSpeedAt).inMilliseconds;
+          if (dt >= 1000) {
+            item.speed = (item.receivedBytes - lastBytes) * 1000 / dt;
+            lastBytes = item.receivedBytes;
+            lastSpeedAt = now;
+          }
+          if (now.difference(lastNotify).inMilliseconds > 250) {
+            lastNotify = now;
+            notifyListeners();
+          }
+        },
+        onError: (Object e, StackTrace st) {
+          if (!completer.isCompleted) completer.completeError(e, st);
+        },
+        onDone: () {
+          if (!completer.isCompleted) completer.complete();
+        },
+        cancelOnError: true,
+      );
+      _cancelers[item.id] = () async {
+        await sub.cancel();
+        if (!completer.isCompleted) completer.complete();
+      };
+      await completer.future;
+      await out.flush();
+      await out.close();
+      sink = null;
+      if (item.status == DownloadStatus.cancelled) {
+        if (file.existsSync()) file.deleteSync();
+      } else {
+        item.status = DownloadStatus.done;
+        item.receivedBytes = file.lengthSync();
+        if (item.totalBytes == 0) item.totalBytes = item.receivedBytes;
+      }
+    } catch (e) {
+      try {
+        await sink?.close();
+      } catch (_) {}
+      if (file.existsSync()) file.deleteSync();
+      if (item.status != DownloadStatus.cancelled) {
+        item.status = DownloadStatus.failed;
+        item.error = e is FormatException ? 'Lidhja nuk është skedar audio.' : _friendlyError(e);
+        item.detail = e.toString();
+      }
+    } finally {
+      client.close();
+      _cancelers.remove(item.id);
+      item.speed = 0;
+      notifyListeners();
+      _save();
     }
   }
 

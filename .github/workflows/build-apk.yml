@@ -47,22 +47,40 @@ jobs:
       - name: Testet
         run: flutter test
 
-      - name: Ndërto APK
-        run: flutter build apk --release
+      - name: Ndërto versionin për dyqane (pa YouTube)
+        run: |
+          # Lejet që Google Play i kufizon hiqen nga versioni për dyqane.
+          sed -i '/SYSTEM_ALERT_WINDOW/d;/USE_FULL_SCREEN_INTENT/d' android/app/src/main/AndroidManifest.xml
+          flutter build apk --release
+          cp build/app/outputs/flutter-apk/app-release.apk Ruaj.apk
+          flutter build appbundle --release
+          cp build/app/outputs/bundle/release/app-release.aab Ruaj.aab
+          git checkout android/app/src/main/AndroidManifest.xml
 
-      - name: Riemërto
-        run: cp build/app/outputs/flutter-apk/app-release.apk Ruaj.apk
+      - name: Ndërto versionin personal (me YouTube)
+        run: |
+          flutter build apk --release --dart-define=RUAJ_YOUTUBE=true
+          cp build/app/outputs/flutter-apk/app-release.apk Ruaj-YouTube.apk
 
       - uses: actions/upload-artifact@v4
         with:
-          name: Ruaj-apk
-          path: Ruaj.apk
+          name: Ruaj
+          path: |
+            Ruaj.apk
+            Ruaj.aab
+            Ruaj-YouTube.apk
 
       - name: Publiko si Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}
           name: Ruaj (build ${{ github.run_number }})
-          body: APK për testim. Shkarko Ruaj.apk në telefon dhe instaloje.
-          files: Ruaj.apk
+          body: |
+            Ruaj.apk – versioni për dyqane (pa YouTube)
+            Ruaj.aab – paketa për Google Play (duhet nënshkruar me çelësin e ngarkimit)
+            Ruaj-YouTube.apk – versioni personal me YouTube
+          files: |
+            Ruaj.apk
+            Ruaj.aab
+            Ruaj-YouTube.apk
           make_latest: true

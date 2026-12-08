@@ -21,11 +21,15 @@ class DownloadItem {
     this.receivedBytes = 0,
     this.status = DownloadStatus.queued,
     this.error,
+    this.sourceUrl,
     DateTime? createdAt,
   }) : createdAt = createdAt ?? DateTime.now();
 
   final String id;
   final String videoId;
+
+  /// Lidhja direkte e skedarit (versioni për dyqane); null për skedarët e importuar.
+  final String? sourceUrl;
   final String title;
   final String author;
   final MediaKind kind;
@@ -66,6 +70,7 @@ class DownloadItem {
         'receivedBytes': receivedBytes,
         'status': status.name,
         'error': error,
+        'sourceUrl': sourceUrl,
         'createdAt': createdAt.toIso8601String(),
       };
 
@@ -84,6 +89,7 @@ class DownloadItem {
         receivedBytes: (j['receivedBytes'] as num?)?.toInt() ?? 0,
         status: DownloadStatus.values.byName(j['status'] as String? ?? 'failed'),
         error: j['error'] as String?,
+        sourceUrl: j['sourceUrl'] as String?,
         createdAt: DateTime.tryParse(j['createdAt'] as String? ?? ''),
       );
 }
