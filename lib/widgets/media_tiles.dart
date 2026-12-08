@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../models/download_item.dart';
 import '../services/download_manager.dart';
 import '../theme.dart';
+import 'spotify.dart';
 
 /// Miniatura e skedarit (foto e ruajtur në telefon, ose ikonë).
 class MediaThumb extends StatelessWidget {
@@ -224,4 +225,30 @@ Future<bool> confirmDelete(BuildContext context, DownloadItem item) async {
           ),
   );
   return res ?? false;
+}
+
+/// Kopertina katrore e këngës: foto e ruajtur në telefon (ose disku i aplikacionit).
+class SongCover extends StatelessWidget {
+  const SongCover({super.key, required this.item, required this.size, this.radius = 4});
+
+  final DownloadItem item;
+  final double size;
+  final double radius;
+
+  @override
+  Widget build(BuildContext context) {
+    final thumb = DownloadManager.instance.thumbOf(item);
+    if (thumb == null) return RingArt(size: size, radius: radius);
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(radius),
+      child: Image.file(
+        thumb,
+        width: size,
+        height: size,
+        fit: BoxFit.cover,
+        cacheWidth: (size * 3).round(),
+        errorBuilder: (_, __, ___) => RingArt(size: size, radius: radius),
+      ),
+    );
+  }
 }

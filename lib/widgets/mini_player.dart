@@ -4,7 +4,7 @@ import 'package:just_audio/just_audio.dart';
 import '../screens/player_screen.dart';
 import '../services/audio_controller.dart';
 import '../theme.dart';
-import 'spotify.dart';
+import 'media_tiles.dart';
 
 /// Luajtësi i vogël mbi menunë poshtë (stil Spotify): shfaqet kur luhet muzikë.
 class MiniPlayer extends StatelessWidget {
@@ -40,7 +40,7 @@ class MiniPlayer extends StatelessWidget {
                       child: Row(
                         children: [
                           const SizedBox(width: 8),
-                          const RingArt(size: 42, radius: 4),
+                          SongCover(item: item, size: 42),
                           const SizedBox(width: 10),
                           Expanded(
                             child: Column(

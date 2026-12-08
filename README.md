@@ -65,7 +65,6 @@ lib/
     download_manager.dart   – shkarkimi, progresi dhe lista e ruajtur
   screens/
     search_screen.dart      – kërkimi dhe shkarkimi me një klik
-    downloads_screen.dart   – shkarkimet
     music_screen.dart       – muzika
     files_screen.dart       – skedarët dhe hapësira
     player_screen.dart      – luajtësi i muzikës dhe i videos

@@ -17,25 +17,6 @@ class SearchScreen extends StatefulWidget {
   State<SearchScreen> createState() => _SearchScreenState();
 }
 
-class _Category {
-  const _Category(this.title, this.query, this.color, this.icon);
-  final String title;
-  final String query;
-  final Color color;
-  final IconData icon;
-}
-
-const _categories = [
-  _Category('Shqip', 'muzikë shqip hite', Color(0xFFDC148C), Icons.favorite_rounded),
-  _Category('Pop', 'pop hits', Color(0xFF8D67AB), Icons.auto_awesome_rounded),
-  _Category('Hip-Hop', 'hip hop hits', Color(0xFFBA5D07), Icons.mic_external_on_rounded),
-  _Category('Rap shqip', 'rap shqip', Color(0xFF477D95), Icons.graphic_eq_rounded),
-  _Category('Dasma', 'këngë dasme shqip', Color(0xFFE8115B), Icons.celebration_rounded),
-  _Category('Lo-fi', 'lofi music', Color(0xFF148A08), Icons.nightlight_round),
-  _Category('Rock', 'rock classics', Color(0xFFE13300), Icons.bolt_rounded),
-  _Category('Relaks', 'relaxing music', Color(0xFF1E3264), Icons.spa_rounded),
-];
-
 class _SearchScreenState extends State<SearchScreen> {
   static const _recentKey = 'ruaj.recentSearches';
 
@@ -120,6 +101,9 @@ class _SearchScreenState extends State<SearchScreen> {
         _results = page.items;
         _loading = false;
       });
+      for (final r in page.items.take(4)) {
+        YoutubeService.instance.details(r.id).ignore();
+      }
       if (_scroll.hasClients) _scroll.jumpTo(0);
     } catch (e) {
       if (!mounted || token != _searchToken) return;
@@ -224,7 +208,7 @@ class _SearchScreenState extends State<SearchScreen> {
     );
   }
 
-  // ---- Pa kërkim: kërkimet e fundit + kategoritë ----
+  // ---- Pa kërkim: kërkimet e fundit ----
   List<Widget> _browse() => [
         if (_recent.isNotEmpty) ...[
           SliverToBoxAdapter(
@@ -257,54 +241,23 @@ class _SearchScreenState extends State<SearchScreen> {
             ),
           ),
         ],
-        const SliverToBoxAdapter(
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(16, 20, 16, 12),
-            child: Text('Shfleto sipas zhanrit', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-          ),
-        ),
-        SliverPadding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          sliver: SliverGrid.builder(
-            itemCount: _categories.length,
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 2,
-              mainAxisSpacing: 12,
-              crossAxisSpacing: 12,
-              mainAxisExtent: 100,
+        if (_recent.isEmpty)
+          const SliverToBoxAdapter(
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(32, 72, 32, 0),
+              child: Column(
+                children: [
+                  Icon(Icons.music_note_rounded, size: 56, color: RuajColors.muted),
+                  SizedBox(height: 16),
+                  Text('Kërko muzikën që do',
+                      textAlign: TextAlign.center, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+                  SizedBox(height: 6),
+                  Text('Shkruaj emrin e këngës ose të artistit dhe shtyp ⬇ për ta ruajtur te Muzika.',
+                      textAlign: TextAlign.center, style: TextStyle(color: RuajColors.muted)),
+                ],
+              ),
             ),
-            itemBuilder: (context, i) {
-              final c = _categories[i];
-              return Material(
-                color: c.color,
-                borderRadius: BorderRadius.circular(6),
-                clipBehavior: Clip.antiAlias,
-                child: InkWell(
-                  onTap: () => _search(c.query, remember: false),
-                  child: Stack(
-                    children: [
-                      Positioned(
-                        left: 12,
-                        top: 12,
-                        right: 40,
-                        child: Text(c.title,
-                            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Colors.white)),
-                      ),
-                      Positioned(
-                        right: -10,
-                        bottom: -8,
-                        child: Transform.rotate(
-                          angle: 0.42,
-                          child: Icon(c.icon, size: 64, color: Colors.white.withValues(alpha: 0.85)),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              );
-            },
           ),
-        ),
       ];
 
   // ---- Rezultatet ----
@@ -441,7 +394,12 @@ class _ResultRow extends StatelessWidget {
         }
 
         final ready = done;
-        return InkWell(
+        // Formatet merren sapo preket rreshti, që shkarkimi të nisë pa pritur.
+        return Listener(
+          onPointerDown: (_) {
+            if (ready == null) YoutubeService.instance.details(result.id).ignore();
+          },
+          child: InkWell(
           onTap: () {
             if (ready != null) {
               openItem(context, ready, music: DownloadManager.isMusic(ready));
@@ -489,6 +447,7 @@ class _ResultRow extends StatelessWidget {
                 trailing,
               ],
             ),
+          ),
           ),
         );
       },

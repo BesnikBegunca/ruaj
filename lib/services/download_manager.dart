@@ -30,10 +30,9 @@ class DownloadManager extends ChangeNotifier {
 
   Directory get dir => _dir;
 
-  /// Këngët: audio, ose video deri në 7 minuta.
-  static bool isMusic(DownloadItem e) =>
-      e.kind == MediaKind.audio || (e.durationSeconds != null && e.durationSeconds! <= 7 * 60);
-  List<DownloadItem> get music => done.where(isMusic).toList();
+  /// Çdo skedar i ruajtur shfaqet te Muzika.
+  static bool isMusic(DownloadItem e) => true;
+  List<DownloadItem> get music => done;
 
   File fileOf(DownloadItem item) => File('${_dir.path}/${item.fileName}');
   File? thumbOf(DownloadItem item) {
@@ -88,7 +87,7 @@ class DownloadManager extends ChangeNotifier {
       videoId: videoId,
       title: (titleHint == null || titleHint.isEmpty) ? 'Video' : titleHint,
       author: '',
-      kind: MediaKind.video,
+      kind: MediaKind.audio,
       quality: '',
       container: '',
       fileName: '',
@@ -98,7 +97,8 @@ class DownloadManager extends ChangeNotifier {
     notifyListeners();
     try {
       final d = await YoutubeService.instance.details(videoId);
-      final opt = defaultOption(d, MediaKind.video) ?? defaultOption(d, MediaKind.audio);
+      // Vetëm audio: skedar i vogël (~4 MB), shkarkohet shumë më shpejt.
+      final opt = defaultOption(d, MediaKind.audio) ?? defaultOption(d, MediaKind.video);
       if (opt == null) throw StateError('Nuk ka formate');
       if (!_items.contains(placeholder)) return; // u anulua ndërkohë
       _items.remove(placeholder);

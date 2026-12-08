@@ -30,6 +30,8 @@ class MusicScreen extends StatelessWidget {
       listenable: DownloadManager.instance,
       builder: (context, _) {
         final songs = DownloadManager.instance.music;
+        final active = DownloadManager.instance.active;
+        final failed = DownloadManager.instance.failed;
         final totalSec = songs.fold<int>(0, (s, e) => s + (e.durationSeconds ?? 0));
 
         return StreamBuilder<int?>(
@@ -59,6 +61,24 @@ class MusicScreen extends StatelessWidget {
                     ),
                   ),
                 ),
+                // Shkarkimet në progres (çdo gjë ruhet këtu te Muzika).
+                if (active.isNotEmpty || failed.isNotEmpty) ...[
+                  const SliverToBoxAdapter(
+                    child: Padding(
+                      padding: EdgeInsets.fromLTRB(16, 16, 16, 4),
+                      child: Text('Po shkarkohen', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                    ),
+                  ),
+                  SliverList.list(children: [
+                    for (final a in active) ActiveDownloadTile(key: ValueKey(a.id), item: a),
+                    for (final f in failed)
+                      Padding(
+                        key: ValueKey(f.id),
+                        padding: const EdgeInsets.only(left: 16, right: 4),
+                        child: FailedDownloadTile(item: f),
+                      ),
+                  ]),
+                ],
                 if (songs.isEmpty)
                   SliverFillRemaining(
                     hasScrollBody: false,
@@ -72,7 +92,7 @@ class MusicScreen extends StatelessWidget {
                           const Text('Biblioteka është bosh',
                               style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
                           const SizedBox(height: 6),
-                          const Text('Këtu dalin audio dhe videot deri në 7 minuta që shkarkon.',
+                          const Text('Kërko një këngë dhe shtyp shigjetën ⬇. Çdo gjë që shkarkon ruhet këtu.',
                               textAlign: TextAlign.center, style: TextStyle(color: RuajColors.muted)),
                           const SizedBox(height: 20),
                           FilledButton(
@@ -216,7 +236,7 @@ class _QuickGrid extends StatelessWidget {
             onTap: () => openItem(context, s, music: true),
             child: Row(
               children: [
-                const RingArt(size: 56, radius: 0),
+                SongCover(item: s, size: 56, radius: 0),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
@@ -259,7 +279,7 @@ class _SongRow extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
         child: Row(
           children: [
-            const RingArt(size: 52, radius: 4),
+            SongCover(item: item, size: 52),
             const SizedBox(width: 12),
             Expanded(
               child: Column(

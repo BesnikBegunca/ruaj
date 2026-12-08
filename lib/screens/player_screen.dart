@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -11,6 +10,7 @@ import 'package:video_player/video_player.dart';
 import '../models/download_item.dart';
 import '../services/audio_controller.dart';
 import '../services/download_manager.dart';
+import '../services/lock_screen.dart';
 import '../theme.dart';
 import '../widgets/media_tiles.dart';
 
@@ -37,6 +37,9 @@ void openItem(BuildContext context, DownloadItem item, {bool music = false}) {
 
 class AudioPlayerScreen extends StatefulWidget {
   const AudioPlayerScreen({super.key, required this.queue, required this.startIndex});
+
+  /// Sa luajtës janë të hapur (që ekrani i kyçur të mos hapë një të dytë).
+  static int openCount = 0;
 
   final List<DownloadItem> queue;
   final int startIndex;
@@ -75,6 +78,7 @@ class _AudioPlayerScreenState extends State<AudioPlayerScreen> {
     SharedPreferences.getInstance().then((p) {
       if (mounted) setState(() => _favorites = (p.getStringList(_favKey) ?? const []).toSet());
     });
+    AudioPlayerScreen.openCount++;
     _showOnLockScreen(true);
     final target = widget.queue[widget.startIndex];
     if (!_c.isPlayingQueue(widget.queue, target)) {
@@ -88,13 +92,7 @@ class _AudioPlayerScreenState extends State<AudioPlayerScreen> {
     }
   }
 
-  static const _lockChannel = MethodChannel('ruaj/lockscreen');
-
-  /// Android: kur luajtësi është i hapur, shfaqet edhe mbi ekranin e kyçur.
-  static void _showOnLockScreen(bool on) {
-    if (!Platform.isAndroid) return;
-    _lockChannel.invokeMethod<void>('showWhenLocked', on).catchError((Object _) {});
-  }
+  static void _showOnLockScreen(bool on) => LockScreen.showWhenLocked(on);
 
   void _refresh() {
     if (mounted) setState(() {});
@@ -145,6 +143,7 @@ class _AudioPlayerScreenState extends State<AudioPlayerScreen> {
   @override
   void dispose() {
     // Luajtësi NUK ndalet: muzika vazhdon në sfond.
+    AudioPlayerScreen.openCount--;
     _showOnLockScreen(false);
     for (final s in _subs) {
       s.cancel();
