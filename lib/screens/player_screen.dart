@@ -166,7 +166,8 @@ class _AudioPlayerScreenState extends State<AudioPlayerScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final ios = isCupertino(context);
+    // Stil Spotify për të dyja platformat (shiriti lart, play i rrumbullakët, shirit i hollë kohe).
+    const ios = true;
     final next = _nextItem;
     final fav = _favorites.contains(_item.id);
 
@@ -185,9 +186,9 @@ class _AudioPlayerScreenState extends State<AudioPlayerScreen> {
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Text('PO LUHET NGA', style: TextStyle(fontSize: 11, color: RuajColors.muted, letterSpacing: 0.4)),
+                      Text('PO LUHET NGA', style: TextStyle(fontSize: 11, color: RuajColors.mutedLight, letterSpacing: 0.8)),
                       SizedBox(height: 1),
-                      Text('Shkarkimet', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                      Text('Të gjitha këngët', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
                     ],
                   ),
                 ),
@@ -292,7 +293,7 @@ class _AudioPlayerScreenState extends State<AudioPlayerScreen> {
     final queueCard = next == null
         ? const SizedBox(height: 56)
         : Material(
-            color: RuajColors.surface,
+            color: Colors.white.withValues(alpha: 0.08),
             borderRadius: BorderRadius.circular(ios ? 14 : 16),
             child: InkWell(
               borderRadius: BorderRadius.circular(ios ? 14 : 16),
@@ -328,7 +329,17 @@ class _AudioPlayerScreenState extends State<AudioPlayerScreen> {
 
     return Scaffold(
       backgroundColor: RuajColors.bg,
-      body: SafeArea(
+      body: DecoratedBox(
+        // Gradient i gjelbër që zbehet në të zi (si te Spotify).
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0xFF2E6B4A), Color(0xFF16301F), RuajColors.bg],
+            stops: [0, 0.5, 0.95],
+          ),
+        ),
+        child: SafeArea(
         child: LayoutBuilder(
           builder: (context, c) {
             // Kopertina katrore si në dizajn; zvogëlohet në ekrane të ulëta.
@@ -406,6 +417,7 @@ class _AudioPlayerScreenState extends State<AudioPlayerScreen> {
           },
         ),
       ),
+    ),
     );
   }
 }

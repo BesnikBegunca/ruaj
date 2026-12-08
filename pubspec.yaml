@@ -28,6 +28,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/images/artwork.png
+    - assets/web/youtube_theme.css
 
 # Ikona e aplikacionit (logo "Vala"). Gjenerohet me: dart run flutter_launcher_icons
 flutter_launcher_icons:

@@ -3,17 +3,18 @@ import 'package:flutter/material.dart';
 
 /// Ngjyrat e dizajnit "Ruaj" (tema e errët me të gjelbër).
 class RuajColors {
-  static const bg = Color(0xFF0F1115);
-  static const surface = Color(0xFF191C22);
-  static const surface2 = Color(0xFF232730);
-  static const surface3 = Color(0xFF2A2F39);
-  static const navBar = Color(0xFF15171C);
-  static const navBarAndroid = Color(0xFF171A20);
-  static const divider = Color(0xFF262A33);
-  static const text = Color(0xFFF2F4F7);
-  static const muted = Color(0xFF9AA3B2);
-  static const mutedLight = Color(0xFFC3CAD6);
-  static const track = Color(0xFF2C313B);
+  // Stil Spotify: sfond pothuajse i zi, karta gri të errëta, tekst gri i lehtë.
+  static const bg = Color(0xFF121212);
+  static const surface = Color(0xFF181818);
+  static const surface2 = Color(0xFF242424);
+  static const surface3 = Color(0xFF2A2A2A);
+  static const navBar = Color(0xFF000000);
+  static const navBarAndroid = Color(0xFF000000);
+  static const divider = Color(0xFF282828);
+  static const text = Color(0xFFFFFFFF);
+  static const muted = Color(0xFFB3B3B3);
+  static const mutedLight = Color(0xFFCFCFCF);
+  static const track = Color(0xFF4D4D4D);
   static const accent = Color(0xFF3BE08A);
   static const onAccent = Color(0xFF06210F);
   static const accentContainer = Color(0xFF1F4A33);

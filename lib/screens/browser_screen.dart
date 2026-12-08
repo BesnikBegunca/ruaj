@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -32,16 +33,57 @@ class _BrowserScreenState extends State<BrowserScreen> {
   bool _canGoBack = false;
   Timer? _poll;
 
+  String? _themeJs;
+
+  /// Shton stilin e gjelbër/të errët në faqen e YouTube (vetëm brenda Ruaj).
+  Future<void> _applyTheme() async {
+    final js = _themeJs ?? await _buildThemeJs();
+    _themeJs = js;
+    try {
+      await _web.runJavaScript(js);
+    } catch (_) {}
+  }
+
+  static Future<String> _buildThemeJs() async {
+    final css = await rootBundle.loadString('assets/web/youtube_theme.css');
+    final encoded = jsonEncode(css);
+    return '''(function(){
+      try {
+        var s = document.getElementById('ruaj-theme');
+        if (!s) {
+          s = document.createElement('style');
+          s.id = 'ruaj-theme';
+          (document.head || document.documentElement).appendChild(s);
+        }
+        if (s.textContent.length === 0) s.textContent = $encoded;
+        document.documentElement.setAttribute('dark', 'true');
+      } catch (e) {}
+    })();''';
+  }
+
   @override
   void initState() {
     super.initState();
+    // Tema e errët e YouTube (PREF f6=400) para se të hapet faqja.
+    WebViewCookieManager().setCookie(const WebViewCookie(
+      name: 'PREF',
+      value: 'f6=400',
+      domain: '.youtube.com',
+      path: '/',
+    ));
     _web = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
-      ..setBackgroundColor(RuajColors.bg)
+      ..setBackgroundColor(const Color(0xFF121212))
       ..setNavigationDelegate(NavigationDelegate(
         onProgress: (p) => setState(() => _progress = p),
-        onPageStarted: _onUrl,
-        onPageFinished: _onUrl,
+        onPageStarted: (u) {
+          _onUrl(u);
+          _applyTheme();
+        },
+        onPageFinished: (u) {
+          _onUrl(u);
+          _applyTheme();
+        },
         onUrlChange: (c) => _onUrl(c.url),
       ))
       ..loadRequest(Uri.parse(_home));
@@ -50,6 +92,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
     _poll = Timer.periodic(const Duration(seconds: 1), (_) async {
       final u = await _web.currentUrl();
       _onUrl(u);
+      _applyTheme(); // YouTube rindërton faqen; sigurohemi që stili mbetet.
     });
   }
 

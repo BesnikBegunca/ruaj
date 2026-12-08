@@ -4,6 +4,7 @@ import '../models/download_item.dart';
 import '../services/download_manager.dart';
 import '../theme.dart';
 import '../widgets/media_tiles.dart';
+import '../widgets/spotify.dart';
 import 'player_screen.dart';
 
 /// Të gjithë skedarët e ruajtur, renditur sipas madhësisë, me hapësirën e zënë.
@@ -27,16 +28,7 @@ class FilesScreen extends StatelessWidget {
         return ListView(
           padding: EdgeInsets.fromLTRB(16, top + (ios ? 10 : 8), 16, 24),
           children: [
-            SizedBox(
-              height: ios ? 44 : 56,
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: Text('Skedarët',
-                    style: ios
-                        ? const TextStyle(fontSize: 32, fontWeight: FontWeight.w700, letterSpacing: -0.5)
-                        : const TextStyle(fontSize: 22)),
-              ),
-            ),
+            const PageHeader('Skedarët'),
             const SizedBox(height: 8),
             Container(
               padding: const EdgeInsets.all(16),
