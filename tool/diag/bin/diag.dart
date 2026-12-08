@@ -2,63 +2,46 @@ import 'dart:async';
 
 import 'package:youtube_explode_dart/youtube_explode_dart.dart';
 
-Future<void> tryDownload(YoutubeExplode yt, String label, StreamInfo s) async {
-  var got = 0;
-  final sw = Stopwatch()..start();
-  try {
-    await for (final chunk in yt.videos.streamsClient.get(s).timeout(const Duration(seconds: 25))) {
-      got += chunk.length;
-      if (got > 512 * 1024) break;
-    }
-    print('  [$label] DOWNLOAD OK ${got} bytes in ${sw.elapsedMilliseconds} ms (${s.container.name} ${s.bitrate.kiloBitsPerSecond.round()}kbps total=${s.size.totalBytes})');
-  } catch (e) {
-    print('  [$label] DOWNLOAD FAIL after $got bytes: ${e.toString().split('\n').first}');
+Future<bool> works(YoutubeExplode yt, String id) async {
+  for (final c in <List<YoutubeApiClient>?>[null, [YoutubeApiClient.android], [YoutubeApiClient.androidVr], [YoutubeApiClient.ios]]) {
+    try {
+      final m = c == null
+          ? await yt.videos.streamsClient.getManifest(id)
+          : await yt.videos.streamsClient.getManifest(id, ytClients: c);
+      final a = m.audioOnly.where((x) => x.container.name == 'mp4').toList();
+      if (a.isEmpty) continue;
+      var got = 0;
+      await for (final ch in yt.videos.streamsClient.get(a.first).timeout(const Duration(seconds: 20))) {
+        got += ch.length;
+        if (got > 256 * 1024) break;
+      }
+      return true;
+    } catch (_) {}
   }
-}
-
-Future<void> testManifest(YoutubeExplode yt, String id, String label, List<YoutubeApiClient>? clients) async {
-  final sw = Stopwatch()..start();
-  try {
-    final m = clients == null
-        ? await yt.videos.streamsClient.getManifest(id)
-        : await yt.videos.streamsClient.getManifest(id, ytClients: clients);
-    print('[$label] manifest ${sw.elapsedMilliseconds} ms: muxed=${m.muxed.length} audio=${m.audioOnly.length} video=${m.videoOnly.length}');
-    final audio = m.audioOnly.where((a) => a.container.name == 'mp4').toList()
-      ..sort((a, b) => b.bitrate.bitsPerSecond.compareTo(a.bitrate.bitsPerSecond));
-    if (audio.isNotEmpty) await tryDownload(yt, '$label audio-mp4', audio.first);
-    if (m.muxed.isNotEmpty) await tryDownload(yt, '$label muxed', m.muxed.first);
-  } catch (e) {
-    print('[$label] manifest FAIL ${sw.elapsedMilliseconds} ms: ${e.toString().split('\n').first}');
-  }
+  return false;
 }
 
 Future<void> main() async {
   final yt = YoutubeExplode();
-  final sw = Stopwatch()..start();
-  String id = 'dQw4w9WgXcQ';
-  try {
-    final r = await yt.search.search('dua lipa houdini');
-    print('search ${sw.elapsedMilliseconds} ms: ${r.length} results; first=${r.first.id} ${r.first.title}');
-    id = r.first.id.value;
-  } catch (e) {
-    print('search FAIL: $e');
-  }
-  final clients = <String, YoutubeApiClient>{
-    'android': YoutubeApiClient.android,
-    'androidMusic': YoutubeApiClient.androidMusic,
-    'androidVr': YoutubeApiClient.androidVr,
-    'ios': YoutubeApiClient.ios,
-    'safari': YoutubeApiClient.safari,
-    'tv': YoutubeApiClient.tv,
-    'mediaConnect': YoutubeApiClient.mediaConnect,
-    'mweb': YoutubeApiClient.mweb,
-    'tvSimplyEmbedded': YoutubeApiClient.tvSimplyEmbedded,
-  };
-  for (final vid in [id, 'kTJczUoc26U', 'dQw4w9WgXcQ']) {
-    print('=== video $vid ===');
-    await testManifest(yt, vid, 'default', null);
-    for (final e in clients.entries) {
-      await testManifest(yt, vid, e.key, [e.value]);
+  for (final q in ['dua lipa houdini', 'tayna kalle', 'noizy', 'eminem lose yourself', 'dafina zeqiri']) {
+    final r = await yt.search.search(q);
+    print('### "$q": ${r.length} results');
+    var ok = 0;
+    for (final v in r.take(6)) {
+      final w = await works(yt, v.id.value);
+      if (w) ok++;
+      print('  ${w ? "OK  " : "FAIL"} ${v.id} ${v.author} | ${v.title} | ${v.duration}');
+    }
+    print('  -> $ok/6 shkarkohen');
+    for (final suffix in ['audio', 'lyrics', 'topic']) {
+      final first = r.first;
+      final alt = await yt.search.search('${first.title} $suffix');
+      final cands = alt.where((v) => v.duration != null && first.duration != null && (v.duration! - first.duration!).inSeconds.abs() <= 20).take(3);
+      for (final v in cands) {
+        final w = await works(yt, v.id.value);
+        print('  alt[$suffix] ${w ? "OK  " : "FAIL"} ${v.id} ${v.author} | ${v.title} | ${v.duration}');
+        if (w) break;
+      }
     }
   }
   yt.close();
