@@ -22,7 +22,13 @@ Pas 1–2 minutash: `https://besnikbegunca.github.io/ruaj/privacy.html`
 
 ## 3. App Store
 1. App Store Connect → Apps → **+** → Bundle ID `com.besnikbegunca.ruaj`, emri "Ruaj".
-2. App Store Connect → Users and Access → Integrations → **App Store Connect API** → çelës me rolin *App Manager*. Shto te GitHub Secrets: `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8`.
+2. App Store Connect → Users and Access → Integrations → **App Store Connect API** → çelës me rolin *App Manager*.
+   Shto te GitHub → Settings → Secrets and variables → Actions:
+   - `ASC_KEY_ID` – Key ID
+   - `ASC_ISSUER_ID` – Issuer ID
+   - `ASC_KEY_P8` – gjithë përmbajtja e skedarit `AuthKey_XXXX.p8`
+   - `APPLE_TEAM_ID` – Team ID (developer.apple.com → Membership details)
+   Pastaj: GitHub → Actions → **iOS → TestFlight / App Store** → *Run workflow*. Build-i del te TestFlight pas ~15 min; nga aty e dërgon për rishikim.
 3. App Privacy → **Data Not Collected**. Privacy Policy URL → lidhja më lart.
 4. Rishikimi: përshkruaj aplikacionin si luajtës muzike për skedarët e përdoruesit (shih tekstin më poshtë). Mos përmend YouTube.
 
