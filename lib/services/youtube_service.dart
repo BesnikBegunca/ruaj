@@ -109,10 +109,28 @@ class YoutubeService {
     return f;
   }
 
-  Future<VideoDetails> fetch(String videoId) async {
-    // Të dhënat e videos dhe formatet merren njëkohësisht.
-    final (video, manifest) = await (_yt.videos.get(videoId), _manifest(videoId)).wait;
+  /// Hiq nga memoria (p.sh. kur lidhjet e shkarkimit kanë skaduar).
+  void invalidate(String videoId) {
+    _ready.remove(videoId);
+    _pending.remove(videoId);
+  }
 
+  Future<VideoDetails> fetch(String videoId) async {
+    // Të dhënat e videos dhe formatet merren njëkohësisht, me kufi kohe.
+    final videoF = _yt.videos.get(videoId).timeout(const Duration(seconds: 12));
+    final manifestF = _manifest(videoId);
+    videoF.ignore();
+    manifestF.ignore();
+    final video = await videoF;
+    StreamManifest manifest;
+    try {
+      manifest = await manifestF;
+    } catch (e) {
+      // Videot zyrtare (VEVO/labelet) shpesh bllokohen: gjej një version tjetër të së njëjtës këngë.
+      final alt = await _alternativeManifest(video);
+      if (alt == null) rethrow;
+      manifest = alt;
+    }
     // Video: streamet "muxed" kanë figurë + zë në një skedar (zakonisht deri 360p/720p).
     final seen = <String>{};
     final videoOpts = <DownloadOption>[];
@@ -195,16 +213,61 @@ class YoutubeService {
     });
   }
 
-  Future<StreamManifest> _manifest(String videoId) async {
-    try {
-      return await _yt.videos.streamsClient.getManifest(videoId);
-    } catch (_) {
-      // Prova e dytë me klientë të tjerë të YouTube (ndihmon kur i pari bllokohet).
-      return _yt.videos.streamsClient.getManifest(
-        videoId,
-        ytClients: [YoutubeApiClient.ios, YoutubeApiClient.androidVr],
-      );
+  static const _clientSets = <List<YoutubeApiClient>?>[
+    null,
+    [YoutubeApiClient.android],
+    [YoutubeApiClient.androidVr],
+    [YoutubeApiClient.ios],
+  ];
+
+  /// Provon klientë të ndryshëm të YouTube me radhë, secilin me kufi kohe.
+  Future<StreamManifest> _manifest(String videoId, {Duration timeout = const Duration(seconds: 12)}) async {
+    Object? lastError;
+    for (final clients in _clientSets) {
+      try {
+        final f = clients == null
+            ? _yt.videos.streamsClient.getManifest(videoId)
+            : _yt.videos.streamsClient.getManifest(videoId, ytClients: clients);
+        final m = await f.timeout(timeout);
+        if (m.audioOnly.isNotEmpty || m.muxed.isNotEmpty) return m;
+      } catch (e) {
+        lastError = e;
+      }
     }
+    throw lastError ?? StateError('Nuk ka formate');
+  }
+
+  static final _noise = RegExp(
+    r'\s*[\(\[][^\)\]]*(official|video|audio|lyric|visuali[sz]er|4k|hd|clip|music)[^\)\]]*[\)\]]',
+    caseSensitive: false,
+  );
+
+  /// Kërkon "titull audio" / "titull lyrics" dhe merr variantin e parë me kohëzgjatje
+  /// të ngjashme (±20 s) që lejon shkarkimin.
+  Future<StreamManifest?> _alternativeManifest(Video original) async {
+    final title = original.title.replaceAll(_noise, '').trim();
+    final tried = <String>{original.id.value};
+    for (final suffix in ['audio', 'lyrics', 'topic']) {
+      List<Video> results;
+      try {
+        results = await _yt.search.search('$title $suffix').timeout(const Duration(seconds: 10));
+      } catch (_) {
+        continue;
+      }
+      var checked = 0;
+      for (final v in results) {
+        if (checked >= 3) break;
+        if (!tried.add(v.id.value)) continue;
+        final d0 = original.duration;
+        final d1 = v.duration;
+        if (d0 != null && d1 != null && (d0 - d1).inSeconds.abs() > 20) continue;
+        checked++;
+        try {
+          return await _manifest(v.id.value, timeout: const Duration(seconds: 8));
+        } catch (_) {}
+      }
+    }
+    return null;
   }
 
   Stream<List<int>> open(StreamInfo info) => _yt.videos.streamsClient.get(info);
