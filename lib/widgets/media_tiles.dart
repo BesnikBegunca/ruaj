@@ -106,7 +106,19 @@ class FailedDownloadTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
+    return InkWell(
+      // Shtyp për të parë arsyen teknike të dështimit.
+      onTap: item.detail == null
+          ? null
+          : () => showDialog<void>(
+                context: context,
+                builder: (c) => AlertDialog(
+                  title: const Text('Pse dështoi'),
+                  content: SelectableText(item.detail!, style: const TextStyle(fontSize: 13)),
+                  actions: [TextButton(onPressed: () => Navigator.pop(c), child: const Text('Mbyll'))],
+                ),
+              ),
+      child: SizedBox(
       height: 64,
       child: Row(
         children: [
@@ -134,6 +146,7 @@ class FailedDownloadTile extends StatelessWidget {
             icon: const Icon(Icons.close, color: RuajColors.muted),
           ),
         ],
+      ),
       ),
     );
   }

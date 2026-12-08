@@ -103,11 +103,12 @@ class DownloadManager extends ChangeNotifier {
       if (opt == null) throw StateError('Nuk ka formate');
       if (!_items.contains(placeholder)) return; // u anulua ndërkohë
       _items.remove(placeholder);
-      start(d, opt);
+      start(d, opt, titleHint: placeholder.title);
     } catch (e) {
       if (!_items.contains(placeholder)) return;
       placeholder.status = DownloadStatus.failed;
       placeholder.error = _friendlyError(e);
+      placeholder.detail = e.toString();
       debugPrint('Ruaj: quickDownload failed: $e');
       notifyListeners();
       _save();
@@ -123,14 +124,15 @@ class DownloadManager extends ChangeNotifier {
   }
 
   /// Nis shkarkimin e një mundësie të zgjedhur.
-  DownloadItem start(VideoDetails details, DownloadOption opt) {
+  DownloadItem start(VideoDetails details, DownloadOption opt, {String? titleHint}) {
     final id = '${details.id}-${DateTime.now().millisecondsSinceEpoch}';
-    final base = _safeName(details.title).isEmpty ? details.id : _safeName(details.title);
+    final title = details.title.isNotEmpty ? details.title : (titleHint ?? details.id);
+    final base = _safeName(title).isEmpty ? details.id : _safeName(title);
     final suffix = opt.kind == MediaKind.audio ? 'audio' : opt.label;
     final item = DownloadItem(
       id: id,
       videoId: details.id,
-      title: details.title,
+      title: title,
       author: details.author,
       kind: opt.kind,
       quality: opt.label,
@@ -223,6 +225,7 @@ class DownloadManager extends ChangeNotifier {
         }
         item.status = DownloadStatus.failed;
         item.error = _friendlyError(e);
+        item.detail = e.toString();
       }
     } finally {
       _cancelers.remove(item.id);

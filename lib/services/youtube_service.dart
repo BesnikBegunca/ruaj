@@ -121,13 +121,18 @@ class YoutubeService {
     final manifestF = _manifest(videoId);
     videoF.ignore();
     manifestF.ignore();
-    final video = await videoF;
+    Video? video;
+    try {
+      video = await videoF;
+    } catch (_) {
+      // Titulli mund të mungojë; formatet janë ato që duhen për shkarkim.
+    }
     StreamManifest manifest;
     try {
       manifest = await manifestF;
     } catch (e) {
       // Videot zyrtare (VEVO/labelet) shpesh bllokohen: gjej një version tjetër të së njëjtës këngë.
-      final alt = await _alternativeManifest(video);
+      final alt = video == null ? null : await _alternativeManifest(video);
       if (alt == null) rethrow;
       manifest = alt;
     }
@@ -180,10 +185,10 @@ class YoutubeService {
 
     return VideoDetails(
       id: videoId,
-      title: video.title,
-      author: video.author,
-      duration: video.duration,
-      thumbnailUrl: video.thumbnails.mediumResUrl,
+      title: video?.title ?? '',
+      author: video?.author ?? '',
+      duration: video?.duration,
+      thumbnailUrl: video?.thumbnails.mediumResUrl ?? 'https://i.ytimg.com/vi/$videoId/mqdefault.jpg',
       video: videoOpts,
       audio: audioOpts.take(4).toList(),
     );

@@ -43,6 +43,9 @@ class DownloadItem {
   /// Shpejtësia aktuale (bajt/sekondë); nuk ruhet.
   double speed = 0;
 
+  /// Arsyeja teknike e dështimit (për diagnostikim); nuk ruhet.
+  String? detail;
+
   double get progress => totalBytes > 0 ? (receivedBytes / totalBytes).clamp(0.0, 1.0) : 0;
   bool get isActive => status == DownloadStatus.queued || status == DownloadStatus.downloading;
   bool get isDone => status == DownloadStatus.done;
