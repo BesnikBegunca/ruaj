@@ -5,14 +5,18 @@ on:
 jobs:
   diag:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
       - uses: dart-lang/setup-dart@v1
+      - name: Kopjo kodin e aplikacionit
+        run: |
+          mkdir -p tool/diag/lib/services tool/diag/lib/models
+          cp lib/services/youtube_service.dart tool/diag/lib/services/
+          cp lib/models/download_item.dart tool/diag/lib/models/
       - name: pub get
         working-directory: tool/diag
-        run: dart pub get && grep -A2 "youtube_explode_dart:" pubspec.lock
-      - name: Klientët e disponueshëm
-        run: grep -n "static const" $(find ~/.pub-cache -path '*youtube_explode_dart*' -name 'youtube_api_client.dart') | head -40 || true; ls ~/.pub-cache/hosted/pub.dev | grep youtube
+        run: dart pub get
       - name: Diag
         working-directory: tool/diag
         run: dart run bin/diag.dart

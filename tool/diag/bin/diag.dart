@@ -1,48 +1,31 @@
 import 'dart:async';
 
-import 'package:youtube_explode_dart/youtube_explode_dart.dart';
-
-Future<bool> works(YoutubeExplode yt, String id) async {
-  for (final c in <List<YoutubeApiClient>?>[null, [YoutubeApiClient.android], [YoutubeApiClient.androidVr], [YoutubeApiClient.ios]]) {
-    try {
-      final m = c == null
-          ? await yt.videos.streamsClient.getManifest(id)
-          : await yt.videos.streamsClient.getManifest(id, ytClients: c);
-      final a = m.audioOnly.where((x) => x.container.name == 'mp4').toList();
-      if (a.isEmpty) continue;
-      var got = 0;
-      await for (final ch in yt.videos.streamsClient.get(a.first).timeout(const Duration(seconds: 20))) {
-        got += ch.length;
-        if (got > 256 * 1024) break;
-      }
-      return true;
-    } catch (_) {}
-  }
-  return false;
-}
+import 'package:diag/models/download_item.dart';
+import 'package:diag/services/youtube_service.dart';
 
 Future<void> main() async {
-  final yt = YoutubeExplode();
-  for (final q in ['dua lipa houdini', 'tayna kalle', 'noizy', 'eminem lose yourself', 'dafina zeqiri']) {
-    final r = await yt.search.search(q);
-    print('### "$q": ${r.length} results');
+  final svc = YoutubeService.instance;
+  for (final q in ['dua lipa houdini', 'tayna', 'noizy', 'eminem lose yourself', 'dafina zeqiri']) {
+    final page = await svc.search(q).timeout(const Duration(seconds: 20));
+    print('### "$q": ${page.items.length} rezultate');
     var ok = 0;
-    for (final v in r.take(6)) {
-      final w = await works(yt, v.id.value);
-      if (w) ok++;
-      print('  ${w ? "OK  " : "FAIL"} ${v.id} ${v.author} | ${v.title} | ${v.duration}');
-    }
-    print('  -> $ok/6 shkarkohen');
-    for (final suffix in ['audio', 'lyrics', 'topic']) {
-      final first = r.first;
-      final alt = await yt.search.search('${first.title} $suffix');
-      final cands = alt.where((v) => v.duration != null && first.duration != null && (v.duration! - first.duration!).inSeconds.abs() <= 20).take(3);
-      for (final v in cands) {
-        final w = await works(yt, v.id.value);
-        print('  alt[$suffix] ${w ? "OK  " : "FAIL"} ${v.id} ${v.author} | ${v.title} | ${v.duration}');
-        if (w) break;
+    for (final r in page.items.take(4)) {
+      final sw = Stopwatch()..start();
+      try {
+        final d = await svc.fetch(r.id).timeout(const Duration(seconds: 90));
+        final opt = defaultOption(d, MediaKind.audio) ?? defaultOption(d, MediaKind.video);
+        if (opt == null) throw StateError('pa formate');
+        var got = 0;
+        await for (final ch in svc.open(opt.stream).timeout(const Duration(seconds: 30))) {
+          got += ch.length;
+          if (got > 256 * 1024) break;
+        }
+        ok++;
+        print('  OK   ${sw.elapsedMilliseconds} ms  ${opt.container} ${opt.label} ${opt.bytes ~/ 1024} KB | ${r.author} | ${r.title}');
+      } catch (e) {
+        print('  FAIL ${sw.elapsedMilliseconds} ms  ${e.toString().split('\n').first} | ${r.author} | ${r.title}');
       }
     }
+    print('  -> $ok/4');
   }
-  yt.close();
 }
