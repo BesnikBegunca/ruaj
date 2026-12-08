@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:path_provider/path_provider.dart';
 
 import '../config.dart';
 import '../main.dart';
@@ -61,17 +62,27 @@ class _LibrarySearchScreenState extends State<LibrarySearchScreen> {
 
   Future<void> _importFiles() async {
     try {
-      final res = await FilePicker.pickFiles(
+      final picked = await FilePicker.pickFiles(
         type: Platform.isIOS ? FileType.custom : FileType.audio,
         allowedExtensions: Platform.isIOS ? kAudioExtensions : null,
-        allowMultiple: true,
       );
-      if (res == null) return;
-      final files = [
-        for (final f in res.files)
-          if (f.path != null) (path: f.path!, name: f.name),
-      ];
+      if (picked.isEmpty) return;
+      // Kopjo përkohësisht (funksionon edhe për skedarët nga iCloud/Drive), pastaj importo.
+      final tmp = await getTemporaryDirectory();
+      final files = <({String path, String name})>[];
+      for (final f in picked) {
+        final t = File('${tmp.path}/${DateTime.now().microsecondsSinceEpoch}-${f.name}');
+        final sink = t.openWrite();
+        await sink.addStream(f.readAsByteStream());
+        await sink.close();
+        files.add((path: t.path, name: f.name));
+      }
       final n = await DownloadManager.instance.importFiles(files);
+      for (final f in files) {
+        try {
+          File(f.path).deleteSync();
+        } catch (_) {}
+      }
       if (!mounted) return;
       if (n == 0) {
         _snack('Nuk u shtua asnjë këngë');
