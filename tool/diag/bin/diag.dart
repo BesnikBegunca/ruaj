@@ -43,12 +43,23 @@ Future<void> main() async {
   } catch (e) {
     print('search FAIL: $e');
   }
-  for (final vid in [id, 'dQw4w9WgXcQ']) {
+  final clients = <String, YoutubeApiClient>{
+    'android': YoutubeApiClient.android,
+    'androidMusic': YoutubeApiClient.androidMusic,
+    'androidVr': YoutubeApiClient.androidVr,
+    'ios': YoutubeApiClient.ios,
+    'safari': YoutubeApiClient.safari,
+    'tv': YoutubeApiClient.tv,
+    'mediaConnect': YoutubeApiClient.mediaConnect,
+    'mweb': YoutubeApiClient.mweb,
+    'tvSimplyEmbedded': YoutubeApiClient.tvSimplyEmbedded,
+  };
+  for (final vid in [id, 'kTJczUoc26U', 'dQw4w9WgXcQ']) {
     print('=== video $vid ===');
     await testManifest(yt, vid, 'default', null);
-    await testManifest(yt, vid, 'ios', [YoutubeApiClient.ios]);
-    await testManifest(yt, vid, 'androidVr', [YoutubeApiClient.androidVr]);
-    await testManifest(yt, vid, 'ios+androidVr', [YoutubeApiClient.ios, YoutubeApiClient.androidVr]);
+    for (final e in clients.entries) {
+      await testManifest(yt, vid, e.key, [e.value]);
+    }
   }
   yt.close();
 }
