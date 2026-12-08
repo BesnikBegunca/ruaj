@@ -12,6 +12,7 @@ import '../services/audio_controller.dart';
 import '../services/download_manager.dart';
 import '../services/lock_screen.dart';
 import '../theme.dart';
+import '../widgets/disc.dart';
 import '../widgets/media_tiles.dart';
 
 /// Hap një skedar të ruajtur në luajtësin e duhur.
@@ -358,7 +359,18 @@ class _AudioPlayerScreenState extends State<AudioPlayerScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   SizedBox(height: ios ? 16 : 12),
-                  Center(child: _Artwork(size: art, radius: ios ? 20 : 28)),
+                  Center(
+                    // CD me logon e aplikacionit; sillet kur luan muzika (si disku në menu).
+                    child: StreamBuilder<bool>(
+                      stream: _player.playingStream,
+                      initialData: _player.playing,
+                      builder: (context, snap) => SpinningDisc(
+                        size: art * 0.92,
+                        spinning: snap.data ?? false,
+                        selected: true,
+                      ),
+                    ),
+                  ),
                   SizedBox(height: ios ? 24 : 20),
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.center,

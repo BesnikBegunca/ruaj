@@ -50,11 +50,11 @@ class _SpinningDiscState extends State<SpinningDisc> with SingleTickerProviderSt
       height: s,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        border: Border.all(color: widget.selected ? RuajColors.accent : Colors.white24, width: 2),
+        border: Border.all(color: widget.selected ? RuajColors.accent : Colors.white24, width: s > 120 ? 3 : 2),
         boxShadow: [
           BoxShadow(
             color: (widget.spinning ? RuajColors.accent : Colors.black).withValues(alpha: widget.spinning ? 0.35 : 0.5),
-            blurRadius: widget.spinning ? 16 : 10,
+            blurRadius: (widget.spinning ? 16 : 10) * (s > 120 ? 2.5 : 1),
           ),
         ],
       ),
