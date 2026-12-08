@@ -5,11 +5,10 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:youtube_explode_dart/youtube_explode_dart.dart' show VideoUnavailableException, VideoUnplayableException;
 
 import '../config.dart';
 import '../models/download_item.dart';
-import 'youtube_service.dart';
+import 'online_source.dart';
 
 /// Menaxhon shkarkimet: i nis, ruan progresin dhe listën e skedarëve.
 class DownloadManager extends ChangeNotifier {
@@ -17,6 +16,9 @@ class DownloadManager extends ChangeNotifier {
   static final DownloadManager instance = DownloadManager._();
 
   static const _prefsKey = 'ruaj.downloads.v1';
+
+  /// Burimi online (vendoset vetëm nga main_youtube.dart). Null në versionin për dyqane.
+  static OnlineSource? source;
 
   final List<DownloadItem> _items = [];
   final Map<String, Future<void> Function()> _cancelers = {};
@@ -105,6 +107,7 @@ class DownloadManager extends ChangeNotifier {
 
   /// Shkarkim me një klik: shfaqet menjëherë në listë dhe nis sapo merren formatet.
   Future<void> quickDownload(String videoId, {String? titleHint}) async {
+    if (source == null) return;
     if (_items.any((e) => e.videoId == videoId && e.isActive)) return;
     final placeholder = DownloadItem(
       id: '$videoId-prep-${DateTime.now().millisecondsSinceEpoch}',
@@ -120,7 +123,7 @@ class DownloadManager extends ChangeNotifier {
     _items.insert(0, placeholder);
     notifyListeners();
     try {
-      final d = await YoutubeService.instance.details(videoId);
+      final d = await source!.details(videoId);
       // Video+zë 360p: formati që YouTube e lejon pa kufizime (në telefon audio-vetëm ngec).
       // Nëse ngec, provohen vetë formatet e tjera.
       final muxed = [...d.video]..sort((a, b) => a.bytes.compareTo(b.bytes));
@@ -140,10 +143,9 @@ class DownloadManager extends ChangeNotifier {
     }
   }
 
-  static String _friendlyError(Object e) {
-    if (e is VideoUnavailableException || e is VideoUnplayableException) {
-      return 'Kjo këngë nuk lejohet. Provo një rezultat tjetër.';
-    }
+  String _friendlyError(Object e) {
+    final known = source?.friendlyError(e);
+    if (known != null) return known;
     if (e is TimeoutException || e is SocketException) return 'Interneti është i ngadaltë. Provo përsëri.';
     return 'Nuk u shkarkua. Provo përsëri.';
   }
@@ -196,7 +198,7 @@ class DownloadManager extends ChangeNotifier {
       var lastBytes = 0;
       var lastSpeedAt = DateTime.now();
 
-      final sub = YoutubeService.instance.open(opt.stream).timeout(const Duration(seconds: 12)).listen(
+      final sub = opt.open().timeout(const Duration(seconds: 12)).listen(
         (chunk) {
           out.add(chunk);
           item.receivedBytes += chunk.length;
@@ -255,8 +257,8 @@ class DownloadManager extends ChangeNotifier {
           // Lidhjet mund të kenë skaduar: merr të reja dhe provo edhe një herë.
           try {
             _cancelers.remove(item.id);
-            YoutubeService.instance.invalidate(item.videoId);
-            final d = await YoutubeService.instance.details(item.videoId);
+            source!.invalidate(item.videoId);
+            final d = await source!.details(item.videoId);
             final muxed = [...d.video]..sort((a, b) => a.bytes.compareTo(b.bytes));
             final fresh = muxed.isNotEmpty ? muxed.first : defaultOption(d, MediaKind.audio);
             if (fresh != null && item.status != DownloadStatus.cancelled) {
@@ -319,7 +321,7 @@ class DownloadManager extends ChangeNotifier {
       return;
     }
     try {
-      final details = await YoutubeService.instance.details(item.videoId);
+      final details = await source!.details(item.videoId);
       final all = [...details.video, ...details.audio];
       DownloadOption? opt;
       for (final o in all) {

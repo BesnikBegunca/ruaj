@@ -59,7 +59,7 @@ jobs:
 
       - name: Ndërto versionin personal (me YouTube)
         run: |
-          flutter build apk --release --dart-define=RUAJ_YOUTUBE=true
+          flutter build apk --release -t lib/main_youtube.dart
           cp build/app/outputs/flutter-apk/app-release.apk Ruaj-YouTube.apk
 
       - uses: actions/upload-artifact@v4

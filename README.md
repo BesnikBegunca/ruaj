@@ -29,7 +29,8 @@ flutter create --org com.besnikbegunca --project-name ruaj --platforms=android,i
 
 flutter pub get
 dart run flutter_launcher_icons   # vendos ikonën (logo "Vala")
-flutter run
+flutter run                          # versioni për dyqane (pa YouTube)
+flutter run -t lib/main_youtube.dart # versioni personal me YouTube
 ```
 
 APK për Android:

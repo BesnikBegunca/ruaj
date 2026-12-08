@@ -3,67 +3,11 @@ import 'dart:io';
 import 'package:youtube_explode_dart/youtube_explode_dart.dart';
 
 import '../models/download_item.dart';
+import 'online_source.dart';
 
-/// Një mundësi shkarkimi që i shfaqet përdoruesit në panelin "Shkarko".
-class DownloadOption {
-  DownloadOption({
-    required this.kind,
-    required this.label,
-    required this.container,
-    required this.bytes,
-    required this.stream,
-    required this.sortKey,
-  });
+export 'online_source.dart';
 
-  final MediaKind kind;
-  final String label; // "720p" / "128 kbps"
-  final String container; // mp4 / m4a / webm
-  final int bytes;
-  final StreamInfo stream;
-  final num sortKey;
-}
-
-class VideoDetails {
-  VideoDetails({
-    required this.id,
-    required this.title,
-    required this.author,
-    required this.duration,
-    required this.thumbnailUrl,
-    required this.video,
-    required this.audio,
-  });
-
-  final String id;
-  final String title;
-  final String author;
-  final Duration? duration;
-  final String thumbnailUrl;
-  final List<DownloadOption> video;
-  final List<DownloadOption> audio;
-}
-
-/// Një rezultat kërkimi, i pavarur nga burimi.
-class SearchResult {
-  SearchResult({required this.id, required this.title, required this.author, required this.duration, required this.thumb});
-
-  final String id;
-  final String title;
-  final String author;
-  final Duration? duration;
-  final String thumb;
-}
-
-class SearchPage {
-  SearchPage(this.items, this._next);
-
-  final List<SearchResult> items;
-  final Future<SearchPage?> Function() _next;
-
-  Future<SearchPage?> next() => _next();
-}
-
-class YoutubeService {
+class YoutubeService implements OnlineSource {
   YoutubeService._();
   static final YoutubeService instance = YoutubeService._();
 
@@ -88,10 +32,12 @@ class YoutubeService {
   final Map<String, VideoDetails> _ready = {};
 
   /// Të dhënat e gatshme (pa pritur), nëse janë marrë më parë.
+  @override
   VideoDetails? cached(String videoId) => _ready[videoId];
 
   /// Merr të dhënat një herë dhe i mban në memorie; thirret sapo hapet videoja,
   /// që paneli "Shkarko si" të hapet menjëherë.
+  @override
   Future<VideoDetails> details(String videoId) {
     final ready = _ready[videoId];
     if (ready != null) return Future.value(ready);
@@ -110,6 +56,7 @@ class YoutubeService {
   }
 
   /// Hiq nga memoria (p.sh. kur lidhjet e shkarkimit kanë skaduar).
+  @override
   void invalidate(String videoId) {
     _ready.remove(videoId);
     _pending.remove(videoId);
@@ -150,7 +97,7 @@ class YoutubeService {
         label: s.qualityLabel,
         container: s.container.name,
         bytes: s.size.totalBytes,
-        stream: s,
+        open: () => _yt.videos.streamsClient.get(s),
         sortKey: s.videoResolution.height,
       ));
     }
@@ -172,7 +119,7 @@ class YoutubeService {
         label: '$kbps kbps',
         container: ext,
         bytes: s.size.totalBytes,
-        stream: s,
+        open: () => _yt.videos.streamsClient.get(s),
         sortKey: kbps,
       ));
     }
@@ -275,16 +222,12 @@ class YoutubeService {
     return null;
   }
 
-  Stream<List<int>> open(StreamInfo info) => _yt.videos.streamsClient.get(info);
+  @override
+  String? friendlyError(Object e) {
+    if (e is VideoUnavailableException || e is VideoUnplayableException) {
+      return 'Kjo këngë nuk lejohet. Provo një rezultat tjetër.';
+    }
+    return null;
+  }
 }
 
-/// Formati që shkarkohet me një klik: 720p (ose më i miri) për video,
-/// cilësia më e lartë për audio.
-DownloadOption? defaultOption(VideoDetails d, MediaKind k) {
-  final list = k == MediaKind.video ? d.video : d.audio;
-  if (list.isEmpty) return null;
-  if (k == MediaKind.video) {
-    return list.firstWhere((o) => o.label.startsWith('720'), orElse: () => list.first);
-  }
-  return list.first;
-}

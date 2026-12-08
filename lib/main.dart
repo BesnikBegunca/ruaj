@@ -2,11 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:just_audio_background/just_audio_background.dart';
 
-import 'config.dart';
 import 'screens/files_screen.dart';
 import 'screens/library_search_screen.dart';
 import 'screens/music_screen.dart';
-import 'screens/search_screen.dart';
 import 'services/audio_controller.dart';
 import 'services/download_manager.dart';
 import 'services/lock_screen.dart';
@@ -14,7 +12,10 @@ import 'theme.dart';
 import 'widgets/disc.dart';
 import 'widgets/mini_player.dart';
 
-Future<void> main() async {
+/// Hyrja e versionit për App Store / Google Play.
+Future<void> main() => runRuaj();
+
+Future<void> runRuaj() async {
   WidgetsFlutterBinding.ensureInitialized();
   SystemChrome.setSystemUIOverlayStyle(SystemUiOverlayStyle.light.copyWith(
     statusBarColor: Colors.transparent,
@@ -52,6 +53,9 @@ class AppShell extends StatefulWidget {
   const AppShell({super.key});
 
   static AppShellState of(BuildContext context) => context.findAncestorStateOfType<AppShellState>()!;
+
+  /// Ekrani "Kërko" i versionit personal (vendoset nga main_youtube.dart).
+  static Widget Function()? searchScreen;
 
   @override
   State<AppShell> createState() => AppShellState();
@@ -105,11 +109,11 @@ class AppShellState extends State<AppShell> {
     return Scaffold(
       body: IndexedStack(
         index: index,
-        children: const [
-          // Versioni për dyqane përdor "Kërko" në muzikën tënde + import/lidhje.
-          kYoutube ? SearchScreen() : LibrarySearchScreen(),
-          MusicScreen(),
-          FilesScreen(),
+        children: [
+          // Versioni për dyqane: "Kërko" në muzikën tënde + import/lidhje.
+          AppShell.searchScreen?.call() ?? const LibrarySearchScreen(),
+          const MusicScreen(),
+          const FilesScreen(),
         ],
       ),
       // Stil Spotify: luajtësi i vogël + menu e zezë; në mes disku (CD) me logon që sillet kur luan muzika.
