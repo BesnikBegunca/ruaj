@@ -1,6 +1,6 @@
 # Ruaj
 
-Aplikacion për iOS dhe Android, në stilin e OManager. Shfleton YouTube brenda aplikacionit. Kur hap një video, shtyp **Shkarko**, zgjedh video ose vetëm audio dhe e ruan në telefon. Pastaj e luan **pa rrjet**.
+Aplikacion muzike për iOS dhe Android, në stilin e OManager dhe Spotify. Kërkon këngë te **Kërko**, i shkarkon me një klik dhe i luan **pa rrjet**.
 
 Ndërtuar me Flutter. Dizajni është në canvas-in "Ruaj – Downloader App (iOS & Android)".
 
@@ -8,8 +8,7 @@ Ndërtuar me Flutter. Dizajni është në canvas-in "Ruaj – Downloader App (iO
 
 | Ekrani | Funksioni |
 |---|---|
-| **Shfletuesi** | YouTube brenda aplikacionit (WebView). Kur hap një video, shfaqet butoni **Shkarko** (në Android del edhe njoftimi "U gjet 1 video"). Butoni 📋 ngjit një lidhje YouTube nga clipboard-i. |
-| **Paneli Shkarko** | Zgjedh **Video** (MP4 me figurë dhe zë) ose **Vetëm audio** (M4A/AAC, luhet kudo). Tregon madhësinë e secilit format. |
+| **Kërko** | Kërkim me pamjen e aplikacionit (zhanre, kërkimet e fundit, rezultate me kopertinë). Shigjeta ⬇ e shkarkon menjëherë; mund të ngjitësh edhe një lidhje. |
 | **Shkarkimet** | Shkarkimet në progres (përqindja, MB, shpejtësia, anulimi), ato që dështuan (riprovo) dhe skedarët e ruajtur. Mund t'i kërkosh dhe t'i filtrosh: Të gjitha / Video / Muzikë. |
 | **Muzika** | Të gjitha këngët e ruajtura dhe butoni "Luaj të gjitha". |
 | **Luajtësi** | Luajtës muzike pa rrjet: përziej, i mëparshmi/tjetri, përsërit, shiriti i kohës dhe radha. Videot hapen në luajtës të plotë. |
@@ -65,12 +64,13 @@ lib/
     youtube_service.dart    – lexon formatet e videos (youtube_explode_dart)
     download_manager.dart   – shkarkimi, progresi dhe lista e ruajtur
   screens/
-    browser_screen.dart     – shfletuesi + butoni Shkarko
+    search_screen.dart      – kërkimi dhe shkarkimi me një klik
     downloads_screen.dart   – shkarkimet
     music_screen.dart       – muzika
     files_screen.dart       – skedarët dhe hapësira
     player_screen.dart      – luajtësi i muzikës dhe i videos
   widgets/
-    download_sheet.dart     – paneli "Shkarko"
+    mini_player.dart        – luajtësi i vogël mbi menunë
+    spotify.dart            – titujt, çipat, kopertina, butoni play
     media_tiles.dart        – rreshtat e listave
 ```

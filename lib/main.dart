@@ -2,10 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:just_audio_background/just_audio_background.dart';
 
-import 'screens/browser_screen.dart';
 import 'screens/downloads_screen.dart';
 import 'screens/files_screen.dart';
 import 'screens/music_screen.dart';
+import 'screens/search_screen.dart';
 import 'services/download_manager.dart';
 import 'theme.dart';
 import 'widgets/mini_player.dart';
@@ -56,7 +56,7 @@ class AppShellState extends State<AppShell> {
   void goTo(int i) => setState(() => index = i);
 
   static const _tabs = [
-    (label: 'Shfletuesi', icon: Icons.explore_outlined, active: Icons.explore),
+    (label: 'Kërko', icon: Icons.search_rounded, active: Icons.manage_search_rounded),
     (label: 'Shkarkimet', icon: Icons.download_for_offline_outlined, active: Icons.download_for_offline),
     (label: 'Muzika', icon: Icons.library_music_outlined, active: Icons.library_music),
     (label: 'Skedarët', icon: Icons.folder_outlined, active: Icons.folder),
@@ -68,7 +68,7 @@ class AppShellState extends State<AppShell> {
     final body = IndexedStack(
       index: index,
       children: const [
-        BrowserScreen(),
+        SearchScreen(),
         DownloadsScreen(),
         MusicScreen(),
         FilesScreen(),

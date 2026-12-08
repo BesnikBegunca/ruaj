@@ -129,7 +129,7 @@ class _EmptyState extends StatelessWidget {
           SizedBox(height: 12),
           Text('Ende nuk ke shkarkuar asgjë', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500)),
           SizedBox(height: 4),
-          Text('Hap një video te Shfletuesi dhe shtyp "Shkarko".',
+          Text('Kërko një këngë te "Kërko" dhe shtyp shigjetën e shkarkimit.',
               textAlign: TextAlign.center, style: TextStyle(color: RuajColors.muted)),
         ],
       ),

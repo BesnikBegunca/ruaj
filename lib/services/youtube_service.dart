@@ -43,6 +43,26 @@ class VideoDetails {
   final List<DownloadOption> audio;
 }
 
+/// Një rezultat kërkimi, i pavarur nga burimi.
+class SearchResult {
+  SearchResult({required this.id, required this.title, required this.author, required this.duration, required this.thumb});
+
+  final String id;
+  final String title;
+  final String author;
+  final Duration? duration;
+  final String thumb;
+}
+
+class SearchPage {
+  SearchPage(this.items, this._next);
+
+  final List<SearchResult> items;
+  final Future<SearchPage?> Function() _next;
+
+  Future<SearchPage?> next() => _next();
+}
+
 class YoutubeService {
   YoutubeService._();
   static final YoutubeService instance = YoutubeService._();
@@ -149,6 +169,30 @@ class YoutubeService {
       video: videoOpts,
       audio: audioOpts.take(4).toList(),
     );
+  }
+
+  /// Kërkon këngë/video. Kthen faqen e parë; [SearchPage.next] sjell të tjerat.
+  Future<SearchPage> search(String query) async {
+    final list = await _yt.search.search(query);
+    return _wrap(list);
+  }
+
+  SearchPage _wrap(VideoSearchList list) {
+    final items = <SearchResult>[
+      for (final v in list)
+        if (v.duration != null && v.duration! > Duration.zero) // pa transmetime live
+          SearchResult(
+            id: v.id.value,
+            title: v.title,
+            author: v.author,
+            duration: v.duration,
+            thumb: v.thumbnails.highResUrl,
+          ),
+    ];
+    return SearchPage(items, () async {
+      final n = await list.nextPage();
+      return n == null ? null : _wrap(n);
+    });
   }
 
   Future<StreamManifest> _manifest(String videoId) async {
