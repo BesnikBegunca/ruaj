@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:youtube_explode_dart/youtube_explode_dart.dart' show VideoUnavailableException, VideoUnplayableException;
 
 import '../models/download_item.dart';
 import 'youtube_service.dart';
@@ -106,11 +107,19 @@ class DownloadManager extends ChangeNotifier {
     } catch (e) {
       if (!_items.contains(placeholder)) return;
       placeholder.status = DownloadStatus.failed;
-      placeholder.error = 'Nuk u lexua videoja. Provo përsëri.';
+      placeholder.error = _friendlyError(e);
       debugPrint('Ruaj: quickDownload failed: $e');
       notifyListeners();
       _save();
     }
+  }
+
+  static String _friendlyError(Object e) {
+    if (e is VideoUnavailableException || e is VideoUnplayableException) {
+      return 'Kjo këngë nuk lejohet. Provo një rezultat tjetër.';
+    }
+    if (e is TimeoutException || e is SocketException) return 'Interneti është i ngadaltë. Provo përsëri.';
+    return 'Nuk u shkarkua. Provo përsëri.';
   }
 
   /// Nis shkarkimin e një mundësie të zgjedhur.
@@ -138,7 +147,7 @@ class DownloadManager extends ChangeNotifier {
     return item;
   }
 
-  Future<void> _run(DownloadItem item, DownloadOption opt) async {
+  Future<void> _run(DownloadItem item, DownloadOption opt, {bool retried = false}) async {
     final file = fileOf(item);
     IOSink? sink;
     try {
@@ -153,7 +162,7 @@ class DownloadManager extends ChangeNotifier {
       var lastBytes = 0;
       var lastSpeedAt = DateTime.now();
 
-      final sub = YoutubeService.instance.open(opt.stream).listen(
+      final sub = YoutubeService.instance.open(opt.stream).timeout(const Duration(seconds: 30)).listen(
         (chunk) {
           out.add(chunk);
           item.receivedBytes += chunk.length;
@@ -198,9 +207,22 @@ class DownloadManager extends ChangeNotifier {
       } catch (_) {}
       if (file.existsSync()) file.deleteSync();
       if (item.status != DownloadStatus.cancelled) {
-        item.status = DownloadStatus.failed;
-        item.error = 'Shkarkimi dështoi. Provo përsëri.';
         debugPrint('Ruaj: download failed: $e');
+        if (!retried) {
+          // Lidhjet mund të kenë skaduar: merr të reja dhe provo edhe një herë.
+          try {
+            _cancelers.remove(item.id);
+            YoutubeService.instance.invalidate(item.videoId);
+            final d = await YoutubeService.instance.details(item.videoId);
+            final fresh = defaultOption(d, item.kind) ?? defaultOption(d, MediaKind.audio);
+            if (fresh != null && item.status != DownloadStatus.cancelled) {
+              await _run(item, fresh, retried: true);
+              return;
+            }
+          } catch (_) {}
+        }
+        item.status = DownloadStatus.failed;
+        item.error = _friendlyError(e);
       }
     } finally {
       _cancelers.remove(item.id);
