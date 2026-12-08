@@ -1,0 +1,18 @@
+name: Diag
+on:
+  push:
+    branches: [diag]
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dart-lang/setup-dart@v1
+      - name: pub get
+        working-directory: tool/diag
+        run: dart pub get && grep -A2 "youtube_explode_dart:" pubspec.lock
+      - name: Klientët e disponueshëm
+        run: grep -n "static const" $(find ~/.pub-cache -path '*youtube_explode_dart*' -name 'youtube_api_client.dart') | head -40 || true
+      - name: Diag
+        working-directory: tool/diag
+        run: dart run bin/diag.dart
