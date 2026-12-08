@@ -19,6 +19,9 @@ class DownloadManager extends ChangeNotifier {
 
   final List<DownloadItem> _items = [];
   final Map<String, Future<void> Function()> _cancelers = {};
+
+  /// Formatet rezervë për çdo shkarkim: nëse njëri ngec, provohet tjetri.
+  final Map<String, List<DownloadOption>> _fallbacks = {};
   late Directory _dir;
   bool _ready = false;
 
@@ -98,8 +101,10 @@ class DownloadManager extends ChangeNotifier {
     notifyListeners();
     try {
       final d = await YoutubeService.instance.details(videoId);
-      // Vetëm audio: skedar i vogël (~4 MB), shkarkohet shumë më shpejt.
-      final opt = defaultOption(d, MediaKind.audio) ?? defaultOption(d, MediaKind.video);
+      // Video+zë 360p: formati që YouTube e lejon pa kufizime (në telefon audio-vetëm ngec).
+      // Nëse ngec, provohen vetë formatet e tjera.
+      final muxed = [...d.video]..sort((a, b) => a.bytes.compareTo(b.bytes));
+      final opt = muxed.isNotEmpty ? muxed.first : defaultOption(d, MediaKind.audio);
       if (opt == null) throw StateError('Nuk ka formate');
       if (!_items.contains(placeholder)) return; // u anulua ndërkohë
       _items.remove(placeholder);
@@ -145,6 +150,12 @@ class DownloadManager extends ChangeNotifier {
     notifyListeners();
     _save();
     _saveThumb(item, details.thumbnailUrl);
+    // Rendi rezervë: video+zë (360p, gjithmonë i lejuar nga YouTube), pastaj audio të tjera.
+    final muxed = [...details.video]..sort((a, b) => a.bytes.compareTo(b.bytes));
+    _fallbacks[item.id] = [
+      ...muxed.where((o) => !identical(o, opt)),
+      ...details.audio.where((o) => !identical(o, opt)),
+    ];
     _run(item, opt);
     return item;
   }
@@ -157,6 +168,7 @@ class DownloadManager extends ChangeNotifier {
       sink = out;
       item.status = DownloadStatus.downloading;
       item.receivedBytes = 0;
+      if (opt.bytes > 0) item.totalBytes = opt.bytes;
       notifyListeners();
 
       final completer = Completer<void>();
@@ -164,7 +176,7 @@ class DownloadManager extends ChangeNotifier {
       var lastBytes = 0;
       var lastSpeedAt = DateTime.now();
 
-      final sub = YoutubeService.instance.open(opt.stream).timeout(const Duration(seconds: 30)).listen(
+      final sub = YoutubeService.instance.open(opt.stream).timeout(const Duration(seconds: 12)).listen(
         (chunk) {
           out.add(chunk);
           item.receivedBytes += chunk.length;
@@ -209,15 +221,26 @@ class DownloadManager extends ChangeNotifier {
       } catch (_) {}
       if (file.existsSync()) file.deleteSync();
       if (item.status != DownloadStatus.cancelled) {
-        debugPrint('Ruaj: download failed: $e');
+        debugPrint('Ruaj: download failed (${opt.container} ${opt.label}): $e');
+        // 1) Provo formatin tjetër (p.sh. video+zë kur audio ngec).
+        final alts = _fallbacks[item.id];
+        if (alts != null && alts.isNotEmpty) {
+          final next = alts.removeAt(0);
+          _cancelers.remove(item.id);
+          await _run(item, next, retried: retried);
+          return;
+        }
+        // 2) Lidhjet mund të kenë skaduar: merr të reja dhe provo edhe një herë.
         if (!retried) {
           // Lidhjet mund të kenë skaduar: merr të reja dhe provo edhe një herë.
           try {
             _cancelers.remove(item.id);
             YoutubeService.instance.invalidate(item.videoId);
             final d = await YoutubeService.instance.details(item.videoId);
-            final fresh = defaultOption(d, item.kind) ?? defaultOption(d, MediaKind.audio);
+            final muxed = [...d.video]..sort((a, b) => a.bytes.compareTo(b.bytes));
+            final fresh = muxed.isNotEmpty ? muxed.first : defaultOption(d, MediaKind.audio);
             if (fresh != null && item.status != DownloadStatus.cancelled) {
+              _fallbacks[item.id] = [...d.audio];
               await _run(item, fresh, retried: true);
               return;
             }
@@ -229,6 +252,7 @@ class DownloadManager extends ChangeNotifier {
       }
     } finally {
       _cancelers.remove(item.id);
+      if (item.status != DownloadStatus.downloading) _fallbacks.remove(item.id);
       item.speed = 0;
       notifyListeners();
       _save();

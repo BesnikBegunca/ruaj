@@ -32,7 +32,7 @@ class DownloadItem {
   final String quality; // p.sh. "720p" ose "128 kbps"
   final String container; // mp4, m4a, webm
   final String fileName;
-  final int totalBytes;
+  int totalBytes;
   final int? durationSeconds;
   String? thumbFileName;
   int receivedBytes;
