@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:youtube_explode_dart/youtube_explode_dart.dart';
+import 'package:youtube_explode_dart/youtube_explode_dart.dart' hide SearchResult;
 
 import '../models/download_item.dart';
 import 'online_source.dart';
